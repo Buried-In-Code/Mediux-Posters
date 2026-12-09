@@ -1,19 +1,19 @@
-# Mediux Posters
+# Lumora
 
-[![PyPI - Python](https://img.shields.io/pypi/pyversions/Mediux-Posters.svg?logo=PyPI&label=Python&style=flat-square)](https://pypi.python.org/pypi/Mediux-Posters/)
-[![PyPI - Status](https://img.shields.io/pypi/status/Mediux-Posters.svg?logo=PyPI&label=Status&style=flat-square)](https://pypi.python.org/pypi/Mediux-Posters/)
-[![PyPI - Version](https://img.shields.io/pypi/v/Mediux-Posters.svg?logo=PyPI&label=Version&style=flat-square)](https://pypi.python.org/pypi/Mediux-Posters/)
-[![PyPI - License](https://img.shields.io/pypi/l/Mediux-Posters.svg?logo=PyPI&label=License&style=flat-square)](https://opensource.org/licenses/MIT)
+[![PyPI - Python](https://img.shields.io/pypi/pyversions/Mediux-Posters.svg?label=Python&style=flat-square&logo=PyPI&logoColor=white)](https://pypi.python.org/pypi/Mediux-Posters/)
+[![PyPI - Status](https://img.shields.io/pypi/status/Mediux-Posters.svg?label=Status&style=flat-square&logo=PyPI&logoColor=white)](https://pypi.python.org/pypi/Mediux-Posters/)
+[![PyPI - Version](https://img.shields.io/pypi/v/Mediux-Posters.svg?label=Version&style=flat-square&logo=PyPI&logoColor=white)](https://pypi.python.org/pypi/Mediux-Posters/)
+[![PyPI - License](https://img.shields.io/pypi/l/Mediux-Posters.svg?label=License&style=flat-square&logo=PyPI&logoColor=white)](https://opensource.org/licenses/MIT)
 
-[![prek](https://img.shields.io/badge/prek-enabled-informational?logo=prek&style=flat-square)](https://github.com/j178/prek)
-[![Ruff](https://img.shields.io/badge/ruff-enabled-informational?logo=ruff&style=flat-square)](https://github.com/astral-sh/ruff)
-[![Ty](https://img.shields.io/badge/ty-enabled-informational?logo=ruff&style=flat-square)](https://github.com/astral-sh/ty)
+[![prek](https://img.shields.io/badge/prek-grey?style=flat-square&logo=prek&logoColor=white)](https://github.com/j178/prek)
+[![Ruff](https://img.shields.io/badge/Ruff-grey?style=flat-square&logo=ruff&logoColor=white)](https://github.com/astral-sh/ruff)
+[![ty](https://img.shields.io/badge/ty-grey?style=flat-square&logo=ty&logoColor=white)](https://github.com/astral-sh/ty)
 
 [![Linting](https://github.com/Buried-In-Code/Mediux-Posters/actions/workflows/linting.yaml/badge.svg)](https://github.com/Buried-In-Code/Mediux-Posters/actions/workflows/linting.yaml)
 [![Testing](https://github.com/Buried-In-Code/Mediux-Posters/actions/workflows/testing.yaml/badge.svg)](https://github.com/Buried-In-Code/Mediux-Posters/actions/workflows/testing.yaml)
 [![Publishing](https://github.com/Buried-In-Code/Mediux-Posters/actions/workflows/publishing.yaml/badge.svg)](https://github.com/Buried-In-Code/Mediux-Posters/actions/workflows/publishing.yaml)
 
-Fetches Show, Movie, and Collection cover art from Mediux and updates Plex/Jellyfin using TMDB IDs.
+Fetches Show, Movie, and Collection artwork from Mediux and updates Plex/Jellyfin using TMDB IDs.
 
 _Jellyfin Collections are not yet supported._
 
@@ -26,29 +26,24 @@ _Jellyfin Collections are not yet supported._
 
 ## Usage
 
-<details><summary>mediux-posters Commands</summary>
+<details><summary>lumora Commands</summary>
 
-![mediux-posters help](docs/img/mediux-posters.svg)
-
-</details>
-<details><summary>mediux-posters sync</summary>
-
-![mediux-posters sync command help](docs/img/mediux-posters_sync.svg)
+![lumora help](docs/img/lumora.svg)
 
 </details>
-<details><summary>mediux-posters media</summary>
+<details><summary>lumora sync</summary>
 
-![mediux-posters media help](docs/img/mediux-posters_media.svg)
-
-</details>
-<details><summary>mediux-posters set</summary>
-
-![mediux-posters set help](docs/img/mediux-posters_set.svg)
+![lumora sync command help](docs/img/lumora_sync.svg)
 
 </details>
-<details><summary>mediux-posters settings</summary>
+<details><summary>lumora set</summary>
 
-![mediux-posters settings help](docs/img/mediux-posters_settings.svg)
+![lumora set help](docs/img/lumora_set.svg)
+
+</details>
+<details><summary>lumora settings</summary>
+
+![lumora settings help](docs/img/lumora_settings.svg)
 
 </details>
 
@@ -58,12 +53,12 @@ _Jellyfin Collections are not yet supported._
   - **Show, Collection, Movie:** Poster, Backdrop, Logo (and Album/SquareArt only on Plex)
   - **Season:** Poster, Backdrop
   - **Episode:** TitleCard, Backdrop
-- To enable support for Collections in Plex, each Collection needs to have a label with its tmdb-id, in the format of `tmdb-<number>`\
+- To enable support for Collections in Plex, each Collection needs to have a label with its tmdb-id, in the format of `tmdb-<number>`.\
   If using Kometa, refer to [this comment](https://github.com/Buried-In-Code/Mediux-Posters/issues/12#issuecomment-2622002859) to have Kometa add these labels.
 
 ## Settings
 
-To set Plex and/or Jellyfin details, update the file: `~/.config/mediux-posters/settings.toml`.
+To set Plex and/or Jellyfin details, update the file: `~/.config/lumora/settings.toml`.
 File will be created on first run.
 
 ### Example File
@@ -75,15 +70,11 @@ only_priority_usernames = false
 priority_usernames = []
 
 [covers]
-path = "~/.cache/mediux-posters/covers"
+path = "~/.cache/lumora/covers"
 store = true
 
 [jellyfin]
 base_url = "http://127.0.0.1:8096"
-token = "<Token>"
-
-[mediux]
-base_url = "https://images.mediux.io"
 token = "<Token>"
 
 [plex]
@@ -121,4 +112,4 @@ token = "<Token>"
 
 ## Socials
 
-[![Social - Matrix](https://img.shields.io/matrix/The-Dev-Environment:matrix.org?label=The-Dev-Environment&logo=matrix&style=for-the-badge)](https://matrix.to/#/#The-Dev-Environment:matrix.org)
+[![Social - Matrix](https://img.shields.io/matrix/The-Dev-Environment:matrix.org?label=The-Dev-Environment&style=for-the-badge&logo=matrix&logoColor=white)](https://matrix.to/#/#The-Dev-Environment:matrix.org)

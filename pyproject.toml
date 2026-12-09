@@ -7,17 +7,17 @@ dev = [
   "mdformat >= 1.0.0",
   "mdformat-gfm >= 1.0.0",
   "mdformat-ruff >= 0.1.0",
-  "prek >= 0.5.0",
+  "prek >= 0.6.0",
   "ruff >= 0.17.0",
-  "toml-sort >= 0.25.0",
-  "ty >= 0.0.90",
+  "toml-sort >= 0.26.0",
+  "ty >= 1.3.0",
 ]
 tests = [
-  "pytest >= 9.1.0",
+  "pytest >= 9.2.0",
   "pytest-cov >= 7.1.0",
   "requests-mock >= 1.12.0",
-  "tox >= 4.67.0",
-  "tox-uv >= 1.37.0",
+  "tox >= 4.68.0",
+  "tox-uv >= 1.38.0",
 ]
 
 [project]
@@ -41,15 +41,16 @@ classifiers = [
   "Typing :: Typed",
 ]
 dependencies = [
-  "gql[requests] >= 4.4.0",
-  "pydantic >= 2.14.0",
+  "filelock >= 4.4.0",
+  "msgspec[toml] >= 0.23.0",
   "questionary >= 2.1.0",
   "requests >= 2.34.0",
+  "requests-cache >= 1.3.0",
+  "requests-ratelimiter >= 0.10.0",
   "rich >= 15.0.0",
   "rich-argparse >= 1.8.0",
-  "tomli-w >= 1.2.0",
 ]
-description = "Fetches Show, Movie, and Collection cover art from Mediux and updates Plex/Jellyfin using TMDB IDs."
+description = "Fetches Show, Movie, and Collection artwork from Mediux and updates Plex/Jellyfin using TMDB IDs."
 dynamic = ["version"]
 keywords = []
 license = "MIT"
@@ -57,13 +58,13 @@ license-files = ["LICENSE"]
 maintainers = [
   { email = "buriedincode@duckpond.nz", name = "BuriedInCode" },
 ]
-name = "mediux-posters"
+name = "lumora"
 readme = "README.md"
 requires-python = ">= 3.11"
 
 [project.scripts]
-Mediux-Posters = "mediux_posters.__main__:main"
-mediux-posters = "mediux_posters.__main__:main"
+Lumora = "lumora.__main__:main"
+lumora = "lumora.__main__:main"
 
 [project.urls]
 Homepage = "https://pypi.org/project/Mediux-Posters"
@@ -74,13 +75,13 @@ Source = "https://github.com/Buried-In-Code/Mediux-Posters"
 show_missing = true
 
 [tool.coverage.run]
-source = ["mediux_posters"]
+source = ["lumora"]
 
 [tool.hatch.build.targets.sdist]
-exclude = [".github/"]
+exclude = [".crow/", ".github/", ".woodpecker/"]
 
 [tool.hatch.version]
-path = "mediux_posters/__init__.py"
+path = "lumora/__init__.py"
 
 [tool.pytest.ini_options]
 addopts = ["--cov"]
@@ -130,13 +131,6 @@ ignore-variadic-names = true
 combine-as-imports = true
 split-on-trailing-comma = false
 
-[tool.ruff.lint.pep8-naming]
-classmethod-decorators = [
-  "classmethod",
-  "pydantic.field_validator",
-  "pydantic.model_validator",
-]
-
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["D", "PLR2004", "S101"]
 
@@ -157,8 +151,8 @@ min_version = "4.22"
 [tool.tox.env_run_base]
 commands = [["pytest"]]
 dependency_groups = ["tests"]
-passenv = ["JELLYFIN__BASE_URL", "JELLYFIN__TOKEN", "MEDIUX__BASE_URL", "MEDIUX__TOKEN", "PLEX__BASE_URL", "PLEX__TOKEN"]
+passenv = ["JELLYFIN__BASE_URL", "JELLYFIN__TOKEN", "PLEX__BASE_URL", "PLEX__TOKEN"]
 
 [tool.ty.src]
 exclude = ["**/tests/"]
-include = ["**/mediux_posters"]
+include = ["**/lumora"]
