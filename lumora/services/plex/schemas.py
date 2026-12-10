@@ -17,9 +17,9 @@ class Tag(PlexStruct):
 
 
 class Section(PlexStruct):
-    key: int
-    title: str
-    type: str
+    key: str
+    title: str = ""
+    type: str = ""
 
 
 class Item(PlexStruct):

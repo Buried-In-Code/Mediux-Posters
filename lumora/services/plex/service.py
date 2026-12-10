@@ -61,9 +61,7 @@ class Plex(BaseService):
     def _list_libraries(self) -> list[Library]:
         sections = self._get_json("/library/sections", Envelope).media_container.directory
         return [
-            Library(
-                id=str(x.key), title=x.title, media_types=LIBRARY_TYPES.get(x.type, frozenset())
-            )
+            Library(id=x.key, title=x.title, media_types=LIBRARY_TYPES.get(x.type, frozenset()))
             for x in sections
         ]
 

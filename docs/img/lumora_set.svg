@@ -77,9 +77,9 @@
             <circle cx="22" cy="0" r="7" fill="#febc2e"/>
             <circle cx="44" cy="0" r="7" fill="#28c840"/>
             </g>
-        
+
     <g transform="translate(9, 41)" clip-path="url(#terminal-2378997487-clip-terminal)">
-    
+
     <g class="terminal-2378997487-matrix">
     <text class="terminal-2378997487-r1" x="0" y="20" textLength="73.2" clip-path="url(#terminal-2378997487-line-0)">Usage:</text><text class="terminal-2378997487-r3" x="85.4" y="20" textLength="122" clip-path="url(#terminal-2378997487-line-0)">lumora&#160;set</text><text class="terminal-2378997487-r2" x="207.4" y="20" textLength="24.4" clip-path="url(#terminal-2378997487-line-0)">&#160;[</text><text class="terminal-2378997487-r4" x="231.8" y="20" textLength="24.4" clip-path="url(#terminal-2378997487-line-0)">-h</text><text class="terminal-2378997487-r2" x="256.2" y="20" textLength="36.6" clip-path="url(#terminal-2378997487-line-0)">]&#160;[</text><text class="terminal-2378997487-r4" x="292.8" y="20" textLength="85.4" clip-path="url(#terminal-2378997487-line-0)">--debug</text><text class="terminal-2378997487-r2" x="378.2" y="20" textLength="24.4" clip-path="url(#terminal-2378997487-line-0)">]&#160;</text><text class="terminal-2378997487-r4" x="402.6" y="20" textLength="183" clip-path="url(#terminal-2378997487-line-0)">{jellyfin,plex}</text><text class="terminal-2378997487-r4" x="597.8" y="20" textLength="36.6" clip-path="url(#terminal-2378997487-line-0)">SET</text><text class="terminal-2378997487-r2" x="634.4" y="20" textLength="24.4" clip-path="url(#terminal-2378997487-line-0)">&#160;[</text><text class="terminal-2378997487-r4" x="658.8" y="20" textLength="36.6" clip-path="url(#terminal-2378997487-line-0)">SET</text><text class="terminal-2378997487-r4" x="707.6" y="20" textLength="36.6" clip-path="url(#terminal-2378997487-line-0)">...</text><text class="terminal-2378997487-r2" x="744.2" y="20" textLength="12.2" clip-path="url(#terminal-2378997487-line-0)">]</text><text class="terminal-2378997487-r2" x="1464" y="20" textLength="12.2" clip-path="url(#terminal-2378997487-line-0)">
 </text><text class="terminal-2378997487-r2" x="1464" y="44.4" textLength="12.2" clip-path="url(#terminal-2378997487-line-1)">
