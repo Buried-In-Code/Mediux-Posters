@@ -1,7 +1,6 @@
 __all__ = ["DEFAULT_TIMEOUT", "BaseService"]
 
 import logging
-import mimetypes
 from abc import ABC, abstractmethod
 from collections.abc import Iterable, Iterator, Mapping
 from datetime import timedelta
@@ -34,6 +33,7 @@ class BaseService(ABC):
     name: ClassVar[str]
     auth_header: ClassVar[tuple[str, str]]
     image_elements: ClassVar[Mapping[ImageKind, str]]
+    mime_types: ClassVar[Mapping[str, str]]
 
     def __init__(self, base_url: str, token: str, timeout: timedelta = DEFAULT_TIMEOUT) -> None:
         header, template = self.auth_header
@@ -107,9 +107,6 @@ class BaseService(ABC):
     @abstractmethod
     def _fetch_episodes(self, show_id: str, season_id: str) -> Iterable[Item]: ...
 
-    def _fetch_collection_movies(self, collection_id: str) -> Iterable[Item]:  # noqa: ARG002
-        return []
-
     @abstractmethod
     def _upload(self, item_id: str, element: str, body: bytes, mime_type: str) -> None: ...
 
@@ -162,17 +159,15 @@ class BaseService(ABC):
         items = self._fetch_episodes(show_id=show_id, season_id=season_id)
         return [Episode(id=x.id, number=x.number) for x in items if x.number is not None]
 
-    def list_collection_movies(self, collection_id: str) -> list[Movie]:
-        return self._to_media(Movie, self._fetch_collection_movies(collection_id=collection_id))
-
     def upload_image(self, item_id: str, image: Path, kind: ImageKind) -> None:
         if (element := self.image_elements.get(kind)) is None:
             raise ServiceError(f"{self.name} does not support '{kind}' images")
+        if (mime_type := self.mime_types.get(image.suffix.removeprefix("."))) is None:
+            raise ServiceError(f"{self.name} does not support '{image.suffix}' images")
         try:
             body = image.read_bytes()
         except OSError as err:
             raise ServiceError(f"Unable to read '{image}': {err}") from err
-        mime_type = mimetypes.guess_type(image)[0] or "image/jpeg"
         self._upload(item_id=item_id, element=element, body=body, mime_type=mime_type)
 
     def list(self, media_type: MediaType, skip_libraries: Iterable[str] = ()) -> list[Media]:

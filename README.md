@@ -49,10 +49,14 @@ _Jellyfin Collections are not yet supported._
 
 ## Notes
 
-- When running a sync/show/collection/movie it will keep downloading sets until all the needed posters are found.
-  - **Show, Collection, Movie:** Poster, Backdrop, Logo (and Album/SquareArt only on Plex)
+- `lumora sync <service>` updates a single media server per run.
+- Movies in a Mediux collection use the collection's sets first, then the movie's own sets, on every service (even without collection support).
+- Sets are checked in order of `priority-usernames`, then the set previously used, then newest first, and stop once every image is found:
+  - **Show, Collection, Movie:** Poster, Backdrop, Logo, SquareArt (Plex only), Thumb (Jellyfin Shows and Movies only)
   - **Season:** Poster, Backdrop
-  - **Episode:** TitleCard, Backdrop
+  - **Episode:** TitleCard
+- Uploaded images are tracked in `~/.local/state/lumora/artwork.sqlite`, so only new or changed artwork is uploaded.\
+  Use `--force` to re-upload everything.
 - To enable support for Collections in Plex, each Collection needs to have a label with its tmdb-id, in the format of `tmdb-<number>`.\
   If using Kometa, refer to [this comment](https://github.com/Buried-In-Code/Mediux-Posters/issues/12#issuecomment-2622002859) to have Kometa add these labels.
 
@@ -64,21 +68,21 @@ File will be created on first run.
 ### Example File
 
 ```toml
-exclude_usernames = []
-kometa_integration = false
-only_priority_usernames = false
-priority_usernames = []
+exclude-usernames = []
+kometa-integration = false
+only-priority-usernames = false
+priority-usernames = []
 
 [covers]
 path = "~/.cache/lumora/covers"
 store = true
 
-[jellyfin]
-base_url = "http://127.0.0.1:8096"
+[services.jellyfin]
+base-url = "http://127.0.0.1:8096"
 token = "<Token>"
 
-[plex]
-base_url = "http://127.0.0.1:32400"
+[services.plex]
+base-url = "http://127.0.0.1:32400"
 token = "<Token>"
 ```
 
@@ -86,29 +90,33 @@ token = "<Token>"
 
 - `covers.path`
 
-  Folder location as to where to store downloaded covers.
+  Folder where downloaded images are saved, named by their Mediux image ID.
 
 - `covers.store`
 
-  Wether to store the images in the cache between runs, useful when running multiple services to not have to redownload images.
+  Whether to keep downloaded images between runs, useful when syncing multiple services so images aren't downloaded again.
 
-- `exclude_usernames`
+- `exclude-usernames`
 
   A list of usernames whose sets should be ignored when running a sync.
 
-- `kometa_integration`
+- `kometa-integration`
 
-  If enabled, will remove the `Overlay` label from any media Mediux-Posters uploads a poster/backdrop/title-card to.
+  If enabled, will remove the `Overlay` label from any Plex media Lumora uploads a poster/backdrop/title-card to.
 
-- `only_priority_usernames`
+- `only-priority-usernames`
 
-  A boolean flag that limits downloading sets to ones created by the users specified in `priority_usernames`.
-  If set to `false`, all sets will be considered unless explicitly excluded in `exclude_usernames`.
+  A boolean flag that limits downloading sets to ones created by the users specified in `priority-usernames`.
+  If set to `false`, all sets will be considered unless explicitly excluded in `exclude-usernames`.
 
-- `priority_usernames`
+- `priority-usernames`
 
-  A list of usernames whose sets should take priority when running a sync.
-  If `only_priority_usernames` is set to `true`, only sets from these users will be used.
+  A list of usernames whose sets should take priority when running a sync, in order of preference.
+  If `only-priority-usernames` is set to `true`, only sets from these users will be used.
+
+- `services.<name>.base-url` / `services.<name>.token`
+
+  Connection details for each media server, required to sync to that service.
 
 ## Socials
 

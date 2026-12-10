@@ -34,6 +34,7 @@ class Plex(BaseService):
         ImageKind.POSTER: "posters",
         ImageKind.TITLE_CARD: "posters",
     }
+    mime_types: ClassVar[Mapping[str, str]] = {"jpg": "image/jpeg", "png": "image/png"}
 
     def __init__(
         self,
@@ -81,9 +82,6 @@ class Plex(BaseService):
 
     def _fetch_episodes(self, show_id: str, season_id: str) -> list[Item]:  # noqa: ARG002
         return self._metadata(f"/library/metadata/{season_id}/children")
-
-    def _fetch_collection_movies(self, collection_id: str) -> list[Item]:
-        return self._metadata(f"/library/metadata/{collection_id}/children", includeGuids=1)
 
     def _upload(self, item_id: str, element: str, body: bytes, mime_type: str) -> None:
         self._request(

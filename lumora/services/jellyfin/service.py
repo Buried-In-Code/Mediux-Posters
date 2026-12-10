@@ -27,7 +27,13 @@ class Jellyfin(BaseService):
         ImageKind.BACKDROP: "Backdrop",
         ImageKind.LOGO: "Logo",
         ImageKind.POSTER: "Primary",
+        ImageKind.THUMB: "Thumb",
         ImageKind.TITLE_CARD: "Primary",
+    }
+    mime_types: ClassVar[Mapping[str, str]] = {
+        "jpg": "image/jpeg",
+        "png": "image/png",
+        "webp": "image/webp",
     }
 
     def _error_detail(self, response: Response) -> str | None:

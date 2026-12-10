@@ -1,0 +1,43 @@
+{
+  "data": [
+    {
+      "id": 14534,
+      "title": "Set #14534",
+      "creator": {
+        "id": "9c145ec0-4cf6-4dc0-8973-70337091c321",
+        "username": "willtong93"
+      },
+      "language": "en",
+      "downloadCount": 38662,
+      "downloadAverage": 553,
+      "createdAt": "2024-02-26T10:42:13.000Z",
+      "updatedAt": "2026-03-26T21:28:09.000Z"
+    },
+    {
+      "id": 45983,
+      "title": "Set #45983",
+      "creator": {
+        "id": "640833ac-c737-4609-aa16-feff4a5e23c7",
+        "username": "whiskeymuscles"
+      },
+      "language": "en",
+      "downloadCount": 1,
+      "downloadAverage": 1,
+      "createdAt": "2026-03-27T11:59:54.000Z",
+      "updatedAt": "2026-03-27T11:59:54.000Z"
+    },
+    {
+      "id": 43353,
+      "title": "Set #43353",
+      "creator": {
+        "id": "ee591a84-669a-4960-a795-108404e24550",
+        "username": "MrMagixx"
+      },
+      "language": "de",
+      "downloadCount": 6,
+      "downloadAverage": 1,
+      "createdAt": "2026-02-10T00:00:20.000Z",
+      "updatedAt": "2026-02-10T00:00:20.000Z"
+    }
+  ]
+}

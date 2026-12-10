@@ -27,7 +27,7 @@ from urllib3.util.retry import Retry
 from lumora import USER_AGENT, get_cache_home, get_config_home
 from lumora.console import CONSOLE
 from lumora.errors import AuthenticationError, MediuxError, ServiceError
-from lumora.mediux.schemas import CollectionSet, Image, MovieSet, SetSummary, ShowSet
+from lumora.mediux.schemas import CollectionSet, Image, MovieDetails, MovieSet, SetSummary, ShowSet
 
 LOGGER = logging.getLogger(__name__)
 T = TypeVar("T")
@@ -362,7 +362,7 @@ class Mediux:
         excluded = {x.lower() for x in exclude_usernames}
         return [x for x in sets if x.creator.username.lower() not in excluded]
 
-    def _get_set(self, url: str, type_: type[T]) -> T | None:
+    def _get_or_none(self, url: str, type_: type[T]) -> T | None:
         try:
             return self._get_data(url=url, type_=type_)
         except MediuxError as err:
@@ -385,18 +385,26 @@ class Mediux:
     ) -> list[SetSummary]:
         return self._list_sets("collections", tmdb_id=tmdb_id, exclude_usernames=exclude_usernames)
 
+    def get_movie(self, tmdb_id: int) -> MovieDetails | None:
+        return self._get_or_none(url=f"/movies/tmdb/{tmdb_id}", type_=MovieDetails)
+
     def get_show_set(self, set_id: int) -> ShowSet | None:
-        return self._get_set(url=f"/show-set/{set_id}", type_=ShowSet)
+        return self._get_or_none(url=f"/show-set/{set_id}", type_=ShowSet)
 
     def get_movie_set(self, set_id: int) -> MovieSet | None:
-        return self._get_set(url=f"/movie-set/{set_id}", type_=MovieSet)
+        return self._get_or_none(url=f"/movie-set/{set_id}", type_=MovieSet)
 
     def get_collection_set(self, set_id: int) -> CollectionSet | None:
-        return self._get_set(url=f"/collection-set/{set_id}", type_=CollectionSet)
+        return self._get_or_none(url=f"/collection-set/{set_id}", type_=CollectionSet)
 
-    def download_image(self, image: Image, output: Path, parent_str: str) -> None:
+    def download_image(
+        self, image: Image, output: Path, parent_str: str, *, as_jpg: bool = False
+    ) -> None:
         output.parent.mkdir(parents=True, exist_ok=True)
-        url = f"{IMAGE_BASE}/assets/original/{image.id}.{image.extension}"
+        if as_jpg:
+            url = f"{IMAGE_BASE}/assets/jpg/{image.id}.jpg"
+        else:
+            url = f"{IMAGE_BASE}/assets/original/{image.id}.{image.extension}"
         try:
             with (
                 self._get(url=url, stream=True, expire_after=DO_NOT_CACHE) as response,

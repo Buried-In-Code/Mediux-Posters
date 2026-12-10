@@ -1,11 +1,13 @@
 __all__ = [
     "Collection",
     "CollectionSet",
+    "CollectionSummary",
     "Creator",
     "Episode",
     "Group",
     "Image",
     "Movie",
+    "MovieDetails",
     "MovieSet",
     "Season",
     "SetSummary",
@@ -37,6 +39,10 @@ class Image(MediuxStruct, frozen=True):
     created_at: datetime
     updated_at: datetime
     edition: str | None = None
+
+    @property
+    def format(self) -> str:
+        return "jpg" if self.extension == "jpeg" else self.extension
 
 
 class Group(MediuxStruct, frozen=True):
@@ -91,6 +97,17 @@ class Collection(MediuxStruct, frozen=True):
     logo: Image | None
     square_art: Image | None
     movies: list[Movie]
+
+
+class CollectionSummary(MediuxStruct, frozen=True):
+    id: int
+    title: str
+
+
+class MovieDetails(MediuxStruct, frozen=True):
+    id: int
+    title: str
+    collection: CollectionSummary | None
 
 
 class SetSummary(MediuxStruct, frozen=True):

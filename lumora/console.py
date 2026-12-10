@@ -3,6 +3,7 @@ __all__ = ["CONSOLE", "setup_logging"]
 import logging
 from logging import Formatter, Handler
 from logging.handlers import RotatingFileHandler
+from typing import Final
 
 from rich.console import Console
 from rich.logging import RichHandler
@@ -23,7 +24,7 @@ CONSOLE = Console(
         }
     )
 )
-# NOISY_LOGGERS = ("filelock", "pyrate_limiter", "requests", "requests_cache", "urllib3")
+NOISY_LOGGERS: Final[frozenset[str]] = frozenset({})
 
 
 def setup_logging(debug: bool = False) -> None:
@@ -57,7 +58,5 @@ def setup_logging(debug: bool = False) -> None:
         handlers=handlers,
         force=True,
     )
-
-
-#    for name in NOISY_LOGGERS:
-#        logging.getLogger(name).setLevel(logging.INFO if debug else logging.WARNING)
+    for name in NOISY_LOGGERS:
+        logging.getLogger(name).setLevel(logging.INFO if debug else logging.WARNING)

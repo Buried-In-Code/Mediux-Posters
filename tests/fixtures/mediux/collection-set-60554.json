@@ -1,0 +1,39 @@
+{
+  "data": {
+    "kind": "collectionSet",
+    "id": 60554,
+    "title": "Set #60554",
+    "description": "Custom **The Lord of the Rings Collection** poster created by BullockBuster.\\\nAI assisted artwork with original concept, art direction, composition, typography and final curation by BullockBuster.\\\nUnofficial fan artwork created for personal media library use.",
+    "creator": {
+      "id": "b13e73c2-aef3-4d14-8df2-76496f67e1a8",
+      "username": "BullockBuster"
+    },
+    "language": "en",
+    "edition": "theatricalCut",
+    "group": null,
+    "downloadCount": 4,
+    "downloadAverage": 4,
+    "createdAt": "2026-09-29T11:45:12.000Z",
+    "updatedAt": "2026-09-29T11:45:12.000Z",
+    "collection": {
+      "id": 119,
+      "title": "The Lord of the Rings Collection",
+      "year": 2001,
+      "poster": {
+        "id": "00f68e2f-c3ca-4f86-b226-296b40e70058",
+        "extension": "png",
+        "language": "en",
+        "edition": "theatricalCut",
+        "width": 1024,
+        "height": 1536,
+        "fileSize": 3592018,
+        "createdAt": "2026-09-29T11:45:13.000Z",
+        "updatedAt": "2026-09-29T11:45:13.000Z"
+      },
+      "backdrop": null,
+      "logo": null,
+      "squareArt": null,
+      "movies": []
+    }
+  }
+}
