@@ -3,7 +3,6 @@ __all__ = ["register"]
 import logging
 from argparse import Namespace, _SubParsersAction
 
-from rich.markup import escape
 from rich_argparse import HelpPreviewAction, RichHelpFormatter
 
 from lumora.cli._common import add_common_arguments, start
@@ -47,11 +46,12 @@ def run(args: Namespace) -> int:
     failures = 0
     with service, Mediux(refresh=True) as mediux, ArtworkCache(service=str(args.service)) as cache:
         syncer = Syncer(service=service, mediux=mediux, cache=cache, settings=settings)
-        for idx, value in enumerate(args.sets, start=1):
+        for value in args.sets:
             if (set_id := _parse_set_id(value=value)) is None:
                 LOGGER.error("'%s' isn't a Mediux set URL or id", value)
                 failures += 1
                 continue
+            CONSOLE.rule(f"{service.name} set-{set_id}", align="left", style="title")
             try:
                 with CONSOLE.status(rf"\[Mediux] Fetching set {set_id}"):
                     media_set = _get_set(mediux=mediux, set_id=set_id)
@@ -63,6 +63,5 @@ def run(args: Namespace) -> int:
                 LOGGER.error("[Mediux] No set found with id %d", set_id)
                 failures += 1
                 continue
-            CONSOLE.print(rf"[{idx}/{len(args.sets)}] {escape(media_set.title)} \[set-{set_id}]")
             syncer.apply_set(media_set=media_set)
     return 1 if failures or syncer.failures else 0

@@ -119,7 +119,7 @@ class TestContract:
         assert media_set.movie.poster
         output = tmp_path / "poster.jpg"
         mediux.download_image(
-            image=media_set.movie.poster, output=output, parent_str="", as_jpg=True
+            image=media_set.movie.poster, output=output, description="", as_jpg=True
         )
         assert output.read_bytes().startswith(b"\xff\xd8")
 
@@ -143,7 +143,7 @@ class TestMocked:
     ) -> None:
         mediux, mock = mocked
         poster = convert(image("download", extension=extension), Image)
-        mediux.download_image(image=poster, output=tmp_path / "x", parent_str="", as_jpg=as_jpg)
+        mediux.download_image(image=poster, output=tmp_path / "x", description="", as_jpg=as_jpg)
         assert mock.last_request
         assert mock.last_request.url == f"{IMAGE_BASE}/{path.format(id=poster.id)}"
 
@@ -205,7 +205,7 @@ class TestMocked:
         output = tmp_path / "poster.jpg"
         output.write_bytes(b"old")
         with pytest.raises(ServiceError, match=r"Unable to download .*: Connection reset"):
-            mediux.download_image(image=poster, output=output, parent_str="")
+            mediux.download_image(image=poster, output=output, description="")
         assert [x.name for x in tmp_path.glob("*poster*")] == ["poster.jpg"]
         assert output.read_bytes() == b"old"
 

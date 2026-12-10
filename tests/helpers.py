@@ -185,7 +185,7 @@ class FakeMediux:
         self,
         image: Image,
         output: Path,
-        parent_str: str,  # noqa: ARG002
+        description: str,  # noqa: ARG002
         *,
         as_jpg: bool = False,
     ) -> None:

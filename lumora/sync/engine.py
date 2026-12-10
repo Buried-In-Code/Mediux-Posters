@@ -110,9 +110,7 @@ class Syncer:
                 self._failed(target=f"the '{library.title}' library", err=err)
                 continue
             for idx, item in enumerate(media, start=1):
-                CONSOLE.print(
-                    rf"[{idx}/{len(media)}] {escape(item.display_name)} \[tmdb-{item.tmdb_id}]"
-                )
+                _print_media(idx=idx, total=len(media), media=item)
                 try:
                     self.sync_media(media_type=media_type, media=item)
                 except Exception as err:  # noqa: BLE001
@@ -140,23 +138,28 @@ class Syncer:
         targets = [(set_type, getattr(media_set, set_type.value).id)]
         if isinstance(media_set, CollectionSet):
             targets += [(MediaType.MOVIE, x.id) for x in media_set.collection.movies]
-        matched = False
+        matches: list[tuple[MediaType, Media]] = []
         for media_type, tmdb_id in targets:
-            found = self.service.find(media_type=media_type, tmdb_id=tmdb_id)
+            try:
+                found = self.service.find(media_type=media_type, tmdb_id=tmdb_id)
+            except Exception as err:  # noqa: BLE001
+                self._failed(target=f"{media_type} tmdb-{tmdb_id}", err=err)
+                continue
             if not found:
                 LOGGER.warning(
                     "[%s] No %s found with tmdb-%d", self.service.name, media_type, tmdb_id
                 )
-            for media in found:
-                matched = True
-                try:
-                    slots = self._slots(media_type=media_type, media=media)
-                    self._fill(slots=slots, records={}, picks=[(media_set, True)], force=True)
-                except Exception as err:  # noqa: BLE001
-                    self._failed(target=f"'{media.display_name}'", err=err)
-        if not matched:
+            matches += [(media_type, x) for x in found]
+        if not matches:
             self.failures += 1
             LOGGER.error("[%s] Nothing matches '%s'", self.service.name, media_set.title)
+        for idx, (media_type, media) in enumerate(matches, start=1):
+            _print_media(idx=idx, total=len(matches), media=media)
+            try:
+                slots = self._slots(media_type=media_type, media=media)
+                self._fill(slots=slots, records={}, picks=[(media_set, True)], force=True)
+            except Exception as err:  # noqa: BLE001
+                self._failed(target=f"'{media.display_name}'", err=err)
 
     def _failed(self, target: str, err: Exception) -> None:
         self.failures += 1
@@ -244,6 +247,7 @@ class Syncer:
         pending = slots
         for media_set, picked in picks:
             remaining = []
+            announced = False
             for slot in pending:
                 image = slot.locate(media_set)
                 if image is None or (as_jpg := self._as_jpg(slot=slot, image=image)) is None:
@@ -259,6 +263,9 @@ class Syncer:
                     force=self.force if force is None else force,
                 ):
                     continue
+                if not announced:
+                    self._announce(media_set=media_set)
+                    announced = True
                 self._apply(slot=slot, image=image, as_jpg=as_jpg, media_set=media_set)
             pending = remaining
             if not pending:
@@ -302,14 +309,22 @@ class Syncer:
             return None
         return True
 
+    def _announce(self, media_set: MediaSet) -> None:
+        CONSOLE.print(
+            f"Downloading artwork from '{escape(media_set.title)}'"
+            f" by {escape(media_set.creator.username)}"
+        )
+
     def _apply(self, slot: Slot, image: Image, as_jpg: bool, media_set: MediaSet) -> None:
         path = self.settings.covers.path / f"{image.id}.{'jpg' if as_jpg else image.format}"
+        description = f"{slot.label} {slot.kind.label}"
         try:
             if not path.exists():
                 self.mediux.download_image(
-                    image=image, output=path, parent_str=slot.label, as_jpg=as_jpg
+                    image=image, output=path, description=description, as_jpg=as_jpg
                 )
-            self.service.upload_image(item_id=slot.item_id, image=path, kind=slot.kind)
+            with CONSOLE.status(rf"\[{self.service.name}] Uploading {escape(description)}"):
+                self.service.upload_image(item_id=slot.item_id, image=path, kind=slot.kind)
         finally:
             if not self.settings.covers.store:
                 path.unlink(missing_ok=True)
@@ -323,7 +338,7 @@ class Syncer:
                 creator=creator,
             ),
         )
-        LOGGER.info(
+        LOGGER.debug(
             "Updated %s for '%s' from '%s' by %s", slot.kind, slot.label, media_set.title, creator
         )
 
@@ -374,6 +389,10 @@ class Syncer:
             for kind, field in images.items()
             if kind in self.service.image_kinds
         ]
+
+
+def _print_media(idx: int, total: int, media: Media) -> None:
+    CONSOLE.print(rf"[{idx}/{total}] {escape(media.display_name)} \[tmdb-{media.tmdb_id}]")
 
 
 def _locator(find: Callable[[Any], object | None], field: str) -> Locator:
