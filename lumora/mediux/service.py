@@ -14,11 +14,10 @@ import requests
 from filelock import FileLock
 from msgspec import DecodeError, Raw, Struct
 from msgspec.json import decode, encode
-from requests import Response, Session
+from requests import Response
 from requests.adapters import HTTPAdapter
 from requests.exceptions import RequestException, Timeout
-from requests_cache import DO_NOT_CACHE, CacheMixin, SQLiteCache
-from requests_ratelimiter import LimiterMixin, SQLiteBucket
+from requests_cache import DO_NOT_CACHE, CachedSession, SQLiteCache
 from rich.markup import escape
 from rich.panel import Panel
 from rich.progress import Progress
@@ -47,12 +46,11 @@ AUTH_TIMEOUT: Final[int] = 15
 TOKEN_LEEWAY: Final[int] = 60
 SLOW_DOWN_STEP: Final[int] = 5
 IDLE_LIMIT: Final[timedelta] = timedelta(days=90)
-EDGE_RATE_LIMIT_BACKOFF: Final[int] = 600
+RATE_LIMIT_WAIT: Final[float] = 60
+MAX_RATE_LIMIT_WAIT: Final[float] = 300
+RATE_LIMIT_RETRIES: Final[int] = 3
 SET_EXPIRY: Final[timedelta] = timedelta(hours=6)
 METADATA_EXPIRY: Final[timedelta] = timedelta(days=14)
-
-
-class CachedLimiterSession(CacheMixin, LimiterMixin, Session): ...
 
 
 class _Envelope(Struct):
@@ -224,15 +222,14 @@ class _TokenManager:
 class Mediux:
     def __init__(
         self,
-        timeout: timedelta = timedelta(seconds=30),
+        timeout: timedelta = timedelta(seconds=60),
         cache_path: Path | None = None,
-        ratelimit_path: Path | None = None,
         *,
         refresh: bool = False,
     ) -> None:
         self.timeout = timeout.total_seconds()
         self._oauth = _TokenManager()
-        self._session = CachedLimiterSession(
+        self._session = CachedSession(
             backend=SQLiteCache(
                 db_path=cache_path or (get_cache_home() / "mediux-cache.sqlite"), serializer="json"
             ),
@@ -244,15 +241,6 @@ class Mediux:
             },
             allowable_codes=(200, 302),
             always_revalidate=refresh,
-            per_minute=20,
-            per_hour=200,
-            per_day=2_000,
-            max_delay=self.timeout * 2,
-            bucket_class=SQLiteBucket,
-            bucket_kwargs={
-                "path": ratelimit_path or (get_cache_home() / "mediux-ratelimits.sqlite")
-            },
-            bucket_name="mediux",
         )
         self._session.headers["User-Agent"] = USER_AGENT
         self._retry = Retry(
@@ -309,20 +297,34 @@ class Mediux:
         return self._oauth.status()
 
     def _get(self, url: str, auth: bool = False, **kwargs: Any) -> Response:
-        if time.monotonic() < self._paused_until:
-            raise MediuxError(429, "request.rateLimited", "Rate limited by Mediux; try later.")
+        for attempt in range(RATE_LIMIT_RETRIES + 1):
+            if time.monotonic() < self._paused_until:
+                raise MediuxError(429, "request.rateLimited", "Rate limited by Mediux; try later.")
+            response = self._send(url=url, auth=auth, **kwargs)
+            if response.status_code != 429 or attempt == RATE_LIMIT_RETRIES:
+                break
+            retry_after = response.headers.get("Retry-After")
+            wait = self._retry.parse_retry_after(retry_after) if retry_after else RATE_LIMIT_WAIT
+            if wait > MAX_RATE_LIMIT_WAIT:
+                self._paused_until = time.monotonic() + wait
+                break
+            response.close()
+            with CONSOLE.status(rf"\[Mediux] Rate limited, retrying in {wait:.0f}s"):
+                time.sleep(wait)
+        if response.status_code >= 400:
+            raise self._error(response=response)
+        return response
+
+    def _send(self, url: str, auth: bool, **kwargs: Any) -> Response:
         try:
             headers = {"Authorization": f"Bearer {self._oauth.get_access_token()}"} if auth else {}
-            response = self._session.get(
+            return self._session.get(
                 urljoin(API_BASE, url), headers=headers, timeout=self.timeout, **kwargs
             )
         except Timeout as err:
             raise ServiceError("Mediux took too long to respond") from err
         except RequestException as err:
             raise ServiceError(str(err)) from err
-        if response.status_code >= 400:
-            raise self._error(response=response)
-        return response
 
     def _error(self, response: Response) -> ServiceError:
         status = response.status_code
@@ -334,13 +336,6 @@ class Mediux:
             code, message, reference = None, response.reason, response.headers.get("cf-ray")
         if reference:
             message = f"{message} (ref {reference})"
-        if status == 429:
-            retry_after = response.headers.get("Retry-After")
-            self._paused_until = time.monotonic() + (
-                self._retry.parse_retry_after(retry_after)
-                if retry_after
-                else EDGE_RATE_LIMIT_BACKOFF
-            )
         if status in (401, 403):
             return AuthenticationError(f"{message}; run login again.")
         return MediuxError(status=status, code=code, message=message)
@@ -411,17 +406,18 @@ class Mediux:
         fd, tmp = tempfile.mkstemp(dir=output.parent, prefix=f".{output.name}.", suffix=".part")
         try:
             with (
-                os.fdopen(fd, "wb") as stream,
-                self._get(url=url, stream=True, expire_after=DO_NOT_CACHE) as response,
                 Progress(console=CONSOLE, expand=True, transient=True) as progress,
+                os.fdopen(fd, "wb") as stream,
             ):
-                task = progress.add_task(
-                    f"Downloading {escape(description)}",
-                    total=int(response.headers.get("Content-Length", 0)) or None,
-                )
-                for chunk in response.iter_content(chunk_size=8192):
-                    stream.write(chunk)
-                    progress.advance(task, len(chunk))
+                task = progress.add_task(f"Downloading {escape(description)}", total=None)
+                response = self._get(url=url, stream=True, expire_after=DO_NOT_CACHE)
+                with response:
+                    progress.update(
+                        task, total=int(response.headers.get("Content-Length", 0)) or None
+                    )
+                    for chunk in response.iter_content(chunk_size=8192):
+                        stream.write(chunk)
+                        progress.advance(task, len(chunk))
             Path(tmp).replace(output)
         except (ServiceError, RequestException, OSError) as err:
             Path(tmp).unlink(missing_ok=True)

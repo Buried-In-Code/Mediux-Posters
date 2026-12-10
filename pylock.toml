@@ -201,22 +201,6 @@ dependencies = [
 ]
 
 [[packages]]
-name = "requests-ratelimiter"
-version = "0.10.0"
-requires-python = ">=3.10"
-sdist = {name = "requests_ratelimiter-0.10.0.tar.gz", url = "https://files.pythonhosted.org/packages/3a/71/aecc6307695ddad2d11f474cd79d79b111ee90dd123d697b76eaa1cd73a1/requests_ratelimiter-0.10.0.tar.gz", hashes = {sha256 = "9c1a78d7646caa5ccf211a6c341abd16d329be2c8c35044a418aa9da7c0e7a33"}}
-wheels = [
-    {name = "requests_ratelimiter-0.10.0-py3-none-any.whl",url = "https://files.pythonhosted.org/packages/f1/87/c94855590fde39c87cf671d242e555984d93e76d2029a6a3ad3a67a072ad/requests_ratelimiter-0.10.0-py3-none-any.whl",hashes = {sha256 = "79a3e44c13de8d72705512696b44b94265bd96d997580c73e480373814af228e"}},
-]
-marker = "\"default\" in dependency_groups"
-
-[packages.tool.pdm]
-dependencies = [
-    "pyrate-limiter<5,>=4.1",
-    "requests>=2.20",
-]
-
-[[packages]]
 name = "rich"
 version = "15.0.0"
 requires-python = ">=3.9.0"
@@ -732,19 +716,6 @@ dependencies = [
 ]
 
 [[packages]]
-name = "pyrate-limiter"
-version = "4.6.0"
-requires-python = ">=3.10"
-sdist = {name = "pyrate_limiter-4.6.0.tar.gz", url = "https://files.pythonhosted.org/packages/c0/6b/e7b8b1068c86bd9bc4397b80a0e89a0890706a8441c76df118afac17972e/pyrate_limiter-4.6.0.tar.gz", hashes = {sha256 = "9530258e021193e776ff348a95106c88569e033fa43248e5fc484959ae9d4b40"}}
-wheels = [
-    {name = "pyrate_limiter-4.6.0-py3-none-any.whl",url = "https://files.pythonhosted.org/packages/2a/f4/e9578fda403716a52e728896151f15013da735a05f52184eeaf2167445e0/pyrate_limiter-4.6.0-py3-none-any.whl",hashes = {sha256 = "d8275519d0c8466c6fec956d804d893355afce23ffeec2b21c88b8c9930941a6"}},
-]
-marker = "\"default\" in dependency_groups"
-
-[packages.tool.pdm]
-dependencies = []
-
-[[packages]]
 name = "uv"
 version = "0.13.13"
 requires-python = ">=3.8"
@@ -1160,7 +1131,7 @@ marker = "\"tests\" in dependency_groups"
 dependencies = []
 
 [tool.pdm]
-hashes = {sha256 = "62a0dd2897cff2b49d4da6bd8e4ba5baf351ebd5d80725508d5475bad406912b"}
+hashes = {sha256 = "0feb8b418e47c092302c3a2d81f003885967619808ffa02c2163fe6e5cb2227f"}
 strategy = ["inherit_metadata", "static_urls"]
 
 [[tool.pdm.targets]]

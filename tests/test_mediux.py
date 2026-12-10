@@ -12,7 +12,14 @@ from requests_cache.policy import get_url_expiration
 
 from lumora.errors import MediuxError, ServiceError
 from lumora.mediux import CollectionSet, Image, Mediux, MovieSet, ShowSet
-from lumora.mediux.service import API_BASE, IMAGE_BASE, METADATA_EXPIRY, SET_EXPIRY
+from lumora.mediux.service import (
+    API_BASE,
+    IMAGE_BASE,
+    METADATA_EXPIRY,
+    RATE_LIMIT_RETRIES,
+    RATE_LIMIT_WAIT,
+    SET_EXPIRY,
+)
 from tests.helpers import image, modes
 
 FIXTURES = Path(__file__).parent / "fixtures" / "mediux"
@@ -52,7 +59,7 @@ def _register(mock: requests_mock.Mocker) -> None:
 
 @pytest.fixture(params=modes("MEDIUX__ONLINE"))
 def mediux(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[Mediux]:
-    client = Mediux(cache_path=tmp_path / "cache.sqlite", ratelimit_path=tmp_path / "limits.sqlite")
+    client = Mediux(cache_path=tmp_path / "cache.sqlite")
     if request.param == "online":
         with client:
             yield client
@@ -64,7 +71,7 @@ def mediux(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[Mediux]:
 
 @pytest.fixture
 def mocked(tmp_path: Path) -> Iterator[tuple[Mediux, requests_mock.Mocker]]:
-    client = Mediux(cache_path=tmp_path / "cache.sqlite", ratelimit_path=tmp_path / "limits.sqlite")
+    client = Mediux(cache_path=tmp_path / "cache.sqlite")
     with requests_mock.Mocker() as mock, client:
         _register(mock)
         yield client, mock
@@ -175,7 +182,7 @@ class TestMocked:
     def test_refresh_revalidates(self, tmp_path: Path) -> None:
         url = f"{API_BASE}/movie-set/1"
         body = _fixture("movie-set-52895")
-        paths = {"cache_path": tmp_path / "cache.sqlite", "ratelimit_path": tmp_path / "rl.sqlite"}
+        paths = {"cache_path": tmp_path / "cache.sqlite"}
         with requests_mock.Mocker() as mock:
             mock.get(
                 url,
@@ -209,19 +216,55 @@ class TestMocked:
         assert [x.name for x in tmp_path.glob("*poster*")] == ["poster.jpg"]
         assert output.read_bytes() == b"old"
 
-    @pytest.mark.parametrize("headers", [{"Retry-After": "120"}, {}])
-    def test_rate_limit_pauses_requests(
-        self, mocked: tuple[Mediux, requests_mock.Mocker], headers: dict[str, str]
+    @pytest.fixture
+    def sleeps(self, monkeypatch: pytest.MonkeyPatch) -> list[float]:
+        waits: list[float] = []
+        monkeypatch.setattr("lumora.mediux.service.time.sleep", waits.append)
+        return waits
+
+    @pytest.mark.parametrize(
+        ("headers", "wait"), [({"Retry-After": "5"}, 5), ({}, RATE_LIMIT_WAIT)]
+    )
+    def test_rate_limit_waits_and_retries(
+        self,
+        mocked: tuple[Mediux, requests_mock.Mocker],
+        sleeps: list[float],
+        headers: dict[str, str],
+        wait: float,
     ) -> None:
         mediux, mock = mocked
-        mock.get(f"{API_BASE}/movie-set/1", status_code=429, headers=headers, json={})
-        with pytest.raises(MediuxError) as first:
+        body = _fixture("movie-set-52895")
+        mock.get(
+            f"{API_BASE}/movie-set/1",
+            [{"status_code": 429, "headers": headers, "json": {}}, {"json": body}],
+        )
+        assert mediux.get_movie_set(set_id=1)
+        assert sleeps == [wait]
+
+    def test_rate_limit_gives_up(
+        self, mocked: tuple[Mediux, requests_mock.Mocker], sleeps: list[float]
+    ) -> None:
+        mediux, mock = mocked
+        mock.get(f"{API_BASE}/movie-set/1", status_code=429, headers={"Retry-After": "1"}, json={})
+        with pytest.raises(MediuxError) as err:
             mediux.get_movie_set(set_id=1)
-        assert first.value.status == 429
+        assert err.value.status == 429
+        assert sleeps == [1] * RATE_LIMIT_RETRIES
+
+    def test_long_rate_limit_pauses_requests(
+        self, mocked: tuple[Mediux, requests_mock.Mocker], sleeps: list[float]
+    ) -> None:
+        mediux, mock = mocked
+        mock.get(
+            f"{API_BASE}/movie-set/1", status_code=429, headers={"Retry-After": "3600"}, json={}
+        )
+        with pytest.raises(MediuxError):
+            mediux.get_movie_set(set_id=1)
         calls = mock.call_count
         with pytest.raises(MediuxError):
             mediux.get_movie_set(set_id=2)
         assert mock.call_count == calls
+        assert sleeps == []
 
     def test_error_details(self, mocked: tuple[Mediux, requests_mock.Mocker]) -> None:
         mediux, mock = mocked
