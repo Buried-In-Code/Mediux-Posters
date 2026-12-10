@@ -232,8 +232,6 @@ class Mediux:
     ) -> None:
         self.timeout = timeout.total_seconds()
         self._oauth = _TokenManager()
-        # Mediux marks every response `no-cache`; honouring it would revalidate (and count
-        # against the rate limit) on every request, so expiry is set here instead.
         self._session = CachedLimiterSession(
             backend=SQLiteCache(
                 db_path=cache_path or (get_cache_home() / "mediux-cache.sqlite"), serializer="json"
@@ -403,7 +401,7 @@ class Mediux:
         return self._get_or_none(url=f"/collection-set/{set_id}", type_=CollectionSet)
 
     def download_image(
-        self, image: Image, output: Path, parent_str: str, *, as_jpg: bool = False
+        self, image: Image, output: Path, description: str, *, as_jpg: bool = False
     ) -> None:
         output.parent.mkdir(parents=True, exist_ok=True)
         if as_jpg:
@@ -415,10 +413,10 @@ class Mediux:
             with (
                 os.fdopen(fd, "wb") as stream,
                 self._get(url=url, stream=True, expire_after=DO_NOT_CACHE) as response,
-                Progress(console=CONSOLE, expand=True) as progress,
+                Progress(console=CONSOLE, expand=True, transient=True) as progress,
             ):
                 task = progress.add_task(
-                    f"Downloading {escape(parent_str)}/{output.name}",
+                    f"Downloading {escape(description)}",
                     total=int(response.headers.get("Content-Length", 0)) or None,
                 )
                 for chunk in response.iter_content(chunk_size=8192):
