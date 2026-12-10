@@ -1,14 +1,16 @@
 import os
 import uuid
-from collections.abc import Collection, Iterable, Iterator
+from collections.abc import Collection, Iterable
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import Any, Self
 
 import pytest
 from msgspec import convert
 
+from lumora.errors import ServiceError
 from lumora.mediux import CollectionSet, Image, MovieDetails, MovieSet, SetSummary, ShowSet
-from lumora.services import Episode, Media, Season
+from lumora.services import Episode, Library, Media, Season
 from lumora.sync import MediaSet
 from lumora.utils import ImageKind, MediaType
 
@@ -51,7 +53,7 @@ def _summary(set_id: int, creator: str) -> dict[str, Any]:
         "language": "en",
         "downloadCount": 0,
         "createdAt": TIMESTAMP,
-        "updatedAt": TIMESTAMP,
+        "updatedAt": (datetime(2026, 1, 1, tzinfo=UTC) + timedelta(minutes=set_id)).isoformat(),
     }
 
 
@@ -125,6 +127,7 @@ class FakeMediux:
         self.collections: dict[int, int] = {}
         self.fetched: list[int] = []
         self.downloads: list[tuple[str, bool]] = []
+        self.broken_images: set[str] = set()
 
     def add(self, media_set: MediaSet) -> MediaSet:
         set_type = {ShowSet: MediaType.SHOW, MovieSet: MediaType.MOVIE}.get(
@@ -132,7 +135,7 @@ class FakeMediux:
         )
         tmdb_id = getattr(media_set, set_type.value).id
         self.sets[set_type, media_set.id] = media_set
-        self.listings.setdefault((set_type, tmdb_id), []).insert(0, media_set.id)
+        self.listings.setdefault((set_type, tmdb_id), []).append(media_set.id)
         return media_set
 
     def _list(
@@ -186,6 +189,8 @@ class FakeMediux:
         *,
         as_jpg: bool = False,
     ) -> None:
+        if str(image.id) in self.broken_images:
+            raise ServiceError(f"Unable to download {image.id}")
         self.downloads.append((str(image.id), as_jpg))
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_bytes(b"image")
@@ -201,20 +206,39 @@ class FakeService:
     ) -> None:
         self.image_kinds = image_kinds
         self.mime_types = mime_types or {"jpg": "image/jpeg", "png": "image/png"}
-        self.media: dict[MediaType, list[Media]] = {}
+        self.media: dict[MediaType, dict[str, list[Media]]] = {}
+        self.broken_libraries: set[str] = set()
+        self.broken_items: set[str] = set()
         self.seasons: dict[str, list[Season]] = {}
         self.episodes: dict[str, list[Episode]] = {}
         self.uploads: list[tuple[str, ImageKind, str]] = []
 
-    def iter_media(
-        self,
-        media_type: MediaType,
-        skip_libraries: Iterable[str] = (),  # noqa: ARG002
-    ) -> Iterator[Media]:
-        yield from self.media.get(media_type, [])
+    def __enter__(self) -> Self:
+        return self
 
-    def get(self, media_type: MediaType, tmdb_id: int) -> Media | None:
-        return next((x for x in self.media.get(media_type, []) if x.tmdb_id == tmdb_id), None)
+    def __exit__(self, *_: object) -> None: ...
+
+    def libraries(self, media_type: MediaType, skip_libraries: Iterable[str] = ()) -> list[Library]:
+        if media_type in self.broken_libraries:
+            raise ServiceError(f"Unable to list {media_type} libraries")
+        return [
+            Library(id=name, title=name, media_types=frozenset({media_type}))
+            for name in self.media.get(media_type, {})
+            if name not in skip_libraries
+        ]
+
+    def library_media(self, library: Library, media_type: MediaType) -> list[Media]:
+        if library.title in self.broken_libraries:
+            raise ServiceError(f"Unable to list '{library.title}'")
+        return self.media[media_type][library.title]
+
+    def find(self, media_type: MediaType, tmdb_id: int) -> list[Media]:
+        return [
+            x
+            for items in self.media.get(media_type, {}).values()
+            for x in items
+            if x.tmdb_id == tmdb_id
+        ]
 
     def list_seasons(self, show_id: str) -> list[Season]:
         return self.seasons.get(show_id, [])
@@ -224,4 +248,6 @@ class FakeService:
 
     def upload_image(self, item_id: str, image: Path, kind: ImageKind) -> None:
         assert image.exists()
+        if item_id in self.broken_items:
+            raise ServiceError(f"Unable to upload to {item_id}")
         self.uploads.append((item_id, kind, image.stem))

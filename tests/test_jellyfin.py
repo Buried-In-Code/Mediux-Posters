@@ -107,13 +107,13 @@ def jellyfin(mock: requests_mock.Mocker) -> Iterator[Jellyfin]:  # noqa: ARG001
 
 class TestMocked:
     def test_media(self, jellyfin: Jellyfin) -> None:
-        assert jellyfin.list(media_type=MediaType.MOVIE) == [
+        assert list(jellyfin.iter_media(media_type=MediaType.MOVIE)) == [
             Movie(id="m1", title="Fight Club", tmdb_id=550, year=1999)
         ]
-        assert jellyfin.list(media_type=MediaType.SHOW) == [
+        assert list(jellyfin.iter_media(media_type=MediaType.SHOW)) == [
             Show(id="s1", title="Breaking Bad", tmdb_id=1396, year=2008)
         ]
-        assert jellyfin.list(media_type=MediaType.COLLECTION) == []
+        assert list(jellyfin.iter_media(media_type=MediaType.COLLECTION)) == []
 
     def test_seasons_and_episodes(self, jellyfin: Jellyfin) -> None:
         assert jellyfin.list_seasons(show_id="s1") == [

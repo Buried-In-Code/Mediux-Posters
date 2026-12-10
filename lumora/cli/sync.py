@@ -4,8 +4,7 @@ from argparse import Namespace, _SubParsersAction
 
 from rich_argparse import HelpPreviewAction, RichHelpFormatter
 
-from lumora.cli.common import add_common_arguments, start
-from lumora.cli.enum import enum_arg
+from lumora.cli._common import add_common_arguments, enum_arg, start
 from lumora.console import CONSOLE
 from lumora.mediux import Mediux
 from lumora.sync import ArtworkCache, Syncer
@@ -47,7 +46,7 @@ def register(subparsers: _SubParsersAction) -> None:
         "-f",
         "--force",
         action="store_true",
-        help="Re-upload all artwork, even if the media server already has it.",
+        help="Re-upload all artwork and re-check Mediux for changes, ignoring cached results.",
     )
     parser.add_argument(
         "--generate-help-preview", action=HelpPreviewAction, path="docs/img/lumora_sync.svg"
@@ -55,9 +54,13 @@ def register(subparsers: _SubParsersAction) -> None:
     parser.set_defaults(func=run)
 
 
-def run(args: Namespace) -> None:
+def run(args: Namespace) -> int:
     settings, service = start(service=args.service, debug=args.debug)
-    with service, Mediux() as mediux, ArtworkCache(service=str(args.service)) as cache:
+    with (
+        service,
+        Mediux(refresh=args.force) as mediux,
+        ArtworkCache(service=str(args.service)) as cache,
+    ):
         syncer = Syncer(
             service=service,
             mediux=mediux,
@@ -71,3 +74,4 @@ def run(args: Namespace) -> None:
                 continue
             CONSOLE.rule(f"{service.name} {media_type.title()}s", align="left", style="title")
             syncer.sync(media_type=media_type, skip_libraries=args.skip_library)
+    return 1 if syncer.failures else 0

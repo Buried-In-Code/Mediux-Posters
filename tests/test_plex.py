@@ -124,13 +124,13 @@ def plex(mock: requests_mock.Mocker) -> Iterator[Plex]:  # noqa: ARG001
 
 class TestMocked:
     def test_media(self, plex: Plex) -> None:
-        assert plex.list(media_type=MediaType.MOVIE) == [
+        assert list(plex.iter_media(media_type=MediaType.MOVIE)) == [
             Movie(id="10", title="Fight Club", tmdb_id=550, year=1999)
         ]
-        assert plex.list(media_type=MediaType.SHOW) == [
+        assert list(plex.iter_media(media_type=MediaType.SHOW)) == [
             Show(id="20", title="Breaking Bad", tmdb_id=1396, year=2008)
         ]
-        assert plex.list(media_type=MediaType.COLLECTION) == [
+        assert list(plex.iter_media(media_type=MediaType.COLLECTION)) == [
             Collection(id="50", title="The Lord of the Rings Collection", tmdb_id=119)
         ]
 

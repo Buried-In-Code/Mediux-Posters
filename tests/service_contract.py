@@ -12,20 +12,22 @@ class ServiceContract:
     def test_bad_token(self, bad_token: BaseService) -> None:
         assert not bad_token.validate()
         with pytest.raises(AuthenticationError):
-            bad_token.list(media_type=MediaType.MOVIE)
+            bad_token.libraries(media_type=MediaType.MOVIE)
 
     @pytest.mark.parametrize("media_type", list(MediaType))
     def test_media(self, service: BaseService, media_type: MediaType) -> None:
-        media = service.list(media_type=media_type)
+        media = list(service.iter_media(media_type=media_type))
         assert all(x.id and x.title and x.tmdb_id > 0 for x in media)
         if media:
-            assert service.get(media_type=media_type, tmdb_id=media[0].tmdb_id) == media[0]
+            assert media[0] in service.find(media_type=media_type, tmdb_id=media[0].tmdb_id)
 
     def test_skip_libraries(self, service: BaseService) -> None:
-        media = service.list(media_type=MediaType.MOVIE)
-        titles = [x.title for x in service._get_libraries()]  # noqa: SLF001
-        assert service.list(media_type=MediaType.MOVIE, skip_libraries=titles) == []
-        assert service.list(media_type=MediaType.MOVIE, skip_libraries=["Missing"]) == media
+        libraries = service.libraries(media_type=MediaType.MOVIE)
+        titles = [x.title for x in libraries]
+        assert service.libraries(media_type=MediaType.MOVIE, skip_libraries=titles) == []
+        assert (
+            service.libraries(media_type=MediaType.MOVIE, skip_libraries=["Missing"]) == libraries
+        )
 
     def test_seasons_and_episodes(self, service: BaseService) -> None:
         show = next(service.iter_media(media_type=MediaType.SHOW), None)

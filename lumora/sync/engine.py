@@ -4,11 +4,13 @@ import logging
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from functools import partial
+from itertools import groupby
 from operator import attrgetter
 from typing import Any, Final
 
 from prompt_toolkit.styles import Style
 from questionary import Choice, select
+from rich.markup import escape
 
 from lumora.console import CONSOLE
 from lumora.errors import ServiceError
@@ -83,6 +85,7 @@ class Syncer:
         self.settings = settings
         self.interactive = interactive
         self.force = force
+        self.failures = 0
         self._priority = {x.casefold(): i for i, x in enumerate(settings.priority_usernames)}
         self._excluded = frozenset(x.casefold() for x in settings.exclude_usernames)
         self._mediux: dict[
@@ -94,18 +97,26 @@ class Syncer:
         }
 
     def sync(self, media_type: MediaType, skip_libraries: Iterable[str] = ()) -> None:
-        with CONSOLE.status(rf"\[{self.service.name}] Fetching {media_type} media"):
+        try:
+            libraries = self.service.libraries(media_type=media_type, skip_libraries=skip_libraries)
+        except Exception as err:  # noqa: BLE001
+            self._failed(target=f"{self.service.name} libraries", err=err)
+            return
+        for library in libraries:
             try:
-                media = list(self.service.iter_media(media_type, skip_libraries=skip_libraries))
-            except ServiceError as err:
-                LOGGER.error("[%s] %s", self.service.name, err)
-                return
-        for idx, item in enumerate(media, start=1):
-            CONSOLE.print(rf"[{idx}/{len(media)}] {item.display_name} \[tmdb-{item.tmdb_id}]")
-            try:
-                self.sync_media(media_type=media_type, media=item)
-            except ServiceError as err:
-                LOGGER.error("Unable to sync '%s': %s", item.display_name, err)
+                with CONSOLE.status(rf"\[{self.service.name}] Fetching '{escape(library.title)}'"):
+                    media = self.service.library_media(library=library, media_type=media_type)
+            except Exception as err:  # noqa: BLE001
+                self._failed(target=f"the '{library.title}' library", err=err)
+                continue
+            for idx, item in enumerate(media, start=1):
+                CONSOLE.print(
+                    rf"[{idx}/{len(media)}] {escape(item.display_name)} \[tmdb-{item.tmdb_id}]"
+                )
+                try:
+                    self.sync_media(media_type=media_type, media=item)
+                except Exception as err:  # noqa: BLE001
+                    self._failed(target=f"'{item.display_name}'", err=err)
 
     def sync_media(self, media_type: MediaType, media: Media) -> None:
         with CONSOLE.status(r"\[Mediux] Searching for sets"):
@@ -117,22 +128,42 @@ class Syncer:
         ordered = self._order(
             candidates=candidates, sticky={(x.set_type, x.set_id) for x in records.values()}
         )
-        self._fill(slots=slots, records=records, media_sets=self._fetch(candidates=ordered))
+        self._fill(
+            slots=slots,
+            records=records,
+            picks=self._fetch(picks=self._picks(ordered=ordered)),
+            listed={(set_type, x.id) for set_type, x in candidates},
+        )
 
     def apply_set(self, media_set: MediaSet) -> None:
         set_type = SET_TYPES[type(media_set)]
         targets = [(set_type, getattr(media_set, set_type.value).id)]
         if isinstance(media_set, CollectionSet):
             targets += [(MediaType.MOVIE, x.id) for x in media_set.collection.movies]
-        slots = []
+        matched = False
         for media_type, tmdb_id in targets:
-            if media := self.service.get(media_type=media_type, tmdb_id=tmdb_id):
-                slots += self._slots(media_type=media_type, media=media)
-            else:
+            found = self.service.find(media_type=media_type, tmdb_id=tmdb_id)
+            if not found:
                 LOGGER.warning(
                     "[%s] No %s found with tmdb-%d", self.service.name, media_type, tmdb_id
                 )
-        self._fill(slots=slots, records={}, media_sets=[media_set], force=True)
+            for media in found:
+                matched = True
+                try:
+                    slots = self._slots(media_type=media_type, media=media)
+                    self._fill(slots=slots, records={}, picks=[(media_set, True)], force=True)
+                except Exception as err:  # noqa: BLE001
+                    self._failed(target=f"'{media.display_name}'", err=err)
+        if not matched:
+            self.failures += 1
+            LOGGER.error("[%s] Nothing matches '%s'", self.service.name, media_set.title)
+
+    def _failed(self, target: str, err: Exception) -> None:
+        self.failures += 1
+        if isinstance(err, ServiceError):
+            LOGGER.error("Unable to sync %s: %s", target, err)
+        else:
+            LOGGER.error("Unexpected error while syncing %s", target, exc_info=err)
 
     def _candidates(self, media_type: MediaType, tmdb_id: int) -> list[Candidate]:
         sources = [(media_type, tmdb_id)]
@@ -159,76 +190,103 @@ class Syncer:
     def _order(
         self, candidates: list[Candidate], sticky: set[tuple[MediaType, int]]
     ) -> list[Candidate]:
-        chosen = self._choose(candidates=candidates) if self.interactive else set()
         return sorted(
             candidates,
             key=lambda x: (
                 *self._precedence(x[0], x[1].creator.username),
-                0 if (x[0], x[1].id) in chosen else 1 if (x[0], x[1].id) in sticky else 2,
+                (x[0], x[1].id) not in sticky,
+                -x[1].updated_at.timestamp(),
+                -x[1].id,
             ),
         )
 
-    def _choose(self, candidates: list[Candidate]) -> set[tuple[MediaType, int]]:
-        grouped: dict[tuple[MediaType, str], list[SetSummary]] = {}
-        for set_type, summary in candidates:
-            if summary.creator.username.casefold() in self._priority:
-                grouped.setdefault((set_type, summary.creator.username), []).append(summary)
-        chosen = set()
-        for (set_type, creator), sets in grouped.items():
-            if len(sets) < 2:
-                continue
-            selected = select(
-                f"Multiple {set_type} sets found from '{creator}'",
-                choices=[
-                    Choice(
-                        title=[("class:dim", f"{x.id} | "), ("class:title", x.title)], value=x.id
-                    )
-                    for x in sets
-                ],
-                style=Style([("dim", "dim")]),
-            ).ask()
-            if selected is None:
-                raise SystemExit(1)
-            chosen.add((set_type, selected))
-        return chosen
+    def _picks(self, ordered: list[Candidate]) -> Iterator[tuple[Candidate, bool]]:
+        for (set_type, creator), group in groupby(
+            ordered, key=lambda x: (x[0], x[1].creator.username.casefold())
+        ):
+            members = list(group)
+            if self.interactive and creator in self._priority:
+                while len(members) > 1:
+                    picked = self._choose(set_type=set_type, members=members)
+                    members.remove(picked)
+                    yield picked, True
+            yield from ((x, False) for x in members)
 
-    def _fetch(self, candidates: list[Candidate]) -> Iterator[MediaSet]:
-        for set_type, summary in candidates:
-            try:
-                with CONSOLE.status(rf"\[Mediux] Fetching '{summary.title}'"):
-                    media_set = self._mediux[set_type][1](summary.id)
-            except ServiceError as err:
-                LOGGER.error("[Mediux] Unable to fetch %s set %d: %s", set_type, summary.id, err)
-                continue
+    def _choose(self, set_type: MediaType, members: list[Candidate]) -> Candidate:
+        creator = members[0][1].creator.username
+        selected = select(
+            f"Multiple {set_type} sets found from '{creator}'",
+            choices=[
+                Choice(title=[("class:dim", f"{x.id} | "), ("class:title", x.title)], value=x.id)
+                for _, x in members
+            ],
+            style=Style([("dim", "dim")]),
+        ).ask()
+        if selected is None:
+            raise SystemExit(1)
+        return next(x for x in members if x[1].id == selected)
+
+    def _fetch(self, picks: Iterable[tuple[Candidate, bool]]) -> Iterator[tuple[MediaSet, bool]]:
+        for (set_type, summary), picked in picks:
+            with CONSOLE.status(rf"\[Mediux] Fetching '{escape(summary.title)}'"):
+                media_set = self._mediux[set_type][1](summary.id)
             if media_set:
-                yield media_set
+                yield media_set, picked
 
     def _fill(
         self,
         slots: list[Slot],
         records: dict[tuple[str, ImageKind], Record],
-        media_sets: Iterable[MediaSet],
+        picks: Iterable[tuple[MediaSet, bool]],
+        listed: set[tuple[MediaType, int]] | None = None,
         force: bool | None = None,
     ) -> None:
         pending = slots
-        for media_set in media_sets:
+        for media_set, picked in picks:
             remaining = []
             for slot in pending:
                 image = slot.locate(media_set)
                 if image is None or (as_jpg := self._as_jpg(slot=slot, image=image)) is None:
                     remaining.append(slot)
-                else:
-                    self._apply(
-                        slot=slot,
-                        image=image,
-                        as_jpg=as_jpg,
-                        media_set=media_set,
-                        record=records.get(slot.key),
-                        force=self.force if force is None else force,
-                    )
+                    continue
+                record = records.get(slot.key)
+                if self._keep(
+                    record=record,
+                    image=image,
+                    media_set=media_set,
+                    picked=picked,
+                    listed=listed or set(),
+                    force=self.force if force is None else force,
+                ):
+                    continue
+                self._apply(slot=slot, image=image, as_jpg=as_jpg, media_set=media_set)
             pending = remaining
             if not pending:
                 return
+
+    def _keep(
+        self,
+        *,
+        record: Record | None,
+        image: Image,
+        media_set: MediaSet,
+        picked: bool,
+        listed: set[tuple[MediaType, int]],
+        force: bool,
+    ) -> bool:
+        if record is None or force:
+            return False
+        if record.image_id == str(image.id):
+            return True
+        set_type = SET_TYPES[type(media_set)]
+        source = (record.set_type, record.set_id)
+        if picked or source == (set_type, media_set.id):
+            return False
+        current = self._precedence(record.set_type, record.creator)
+        candidate = self._precedence(set_type, media_set.creator.username)
+        if current != candidate:
+            return current < candidate
+        return source in listed
 
     def _as_jpg(self, slot: Slot, image: Image) -> bool | None:
         if image.format in self.service.mime_types and image.file_size < MAX_IMAGE_SIZE:
@@ -244,25 +302,7 @@ class Syncer:
             return None
         return True
 
-    def _apply(
-        self,
-        *,
-        slot: Slot,
-        image: Image,
-        as_jpg: bool,
-        media_set: MediaSet,
-        record: Record | None,
-        force: bool,
-    ) -> None:
-        set_type = SET_TYPES[type(media_set)]
-        creator = media_set.creator.username
-        if record and not force:
-            if record.image_id == str(image.id):
-                return
-            if (record.set_type, record.set_id) != (set_type, media_set.id) and self._precedence(
-                record.set_type, record.creator
-            ) <= self._precedence(set_type, creator):
-                return
+    def _apply(self, slot: Slot, image: Image, as_jpg: bool, media_set: MediaSet) -> None:
         path = self.settings.covers.path / f"{image.id}.{'jpg' if as_jpg else image.format}"
         try:
             if not path.exists():
@@ -270,16 +310,17 @@ class Syncer:
                     image=image, output=path, parent_str=slot.label, as_jpg=as_jpg
                 )
             self.service.upload_image(item_id=slot.item_id, image=path, kind=slot.kind)
-        except ServiceError as err:
-            LOGGER.error("Unable to update %s for '%s': %s", slot.kind, slot.label, err)
-            return
         finally:
             if not self.settings.covers.store:
                 path.unlink(missing_ok=True)
+        creator = media_set.creator.username
         self.cache.put(
             *slot.key,
             record=Record(
-                image_id=str(image.id), set_type=set_type, set_id=media_set.id, creator=creator
+                image_id=str(image.id),
+                set_type=SET_TYPES[type(media_set)],
+                set_id=media_set.id,
+                creator=creator,
             ),
         )
         LOGGER.info(
@@ -296,7 +337,9 @@ class Syncer:
             item_id=media.id, label=media.display_name, images=TITLE_IMAGES, find=find
         )
         if media_type is MediaType.SHOW:
-            with CONSOLE.status(rf"\[{self.service.name}] Fetching '{media.display_name}' seasons"):
+            with CONSOLE.status(
+                rf"\[{self.service.name}] Fetching '{escape(media.display_name)}' seasons"
+            ):
                 slots += self._show_children(media=media)
         return slots
 

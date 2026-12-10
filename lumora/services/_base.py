@@ -128,7 +128,15 @@ class BaseService(ABC):
             output.append(cls(id=item.id, title=item.title, tmdb_id=tmdb_id, year=item.year))
         return output
 
-    def _get_media(self, library: Library, media_type: MediaType) -> list[Media]:
+    def libraries(self, media_type: MediaType, skip_libraries: Iterable[str] = ()) -> list[Library]:
+        skipped = frozenset(skip_libraries)
+        return [
+            x
+            for x in self._get_libraries()
+            if media_type in x.media_types and x.title not in skipped
+        ]
+
+    def library_media(self, library: Library, media_type: MediaType) -> list[Media]:
         key = (library.id, media_type)
         if key not in self._media:
             items = self._fetch_items(library=library, media_type=media_type)
@@ -146,10 +154,8 @@ class BaseService(ABC):
     def iter_media(
         self, media_type: MediaType, skip_libraries: Iterable[str] = ()
     ) -> Iterator[Media]:
-        skipped = frozenset(skip_libraries)
-        for library in self._get_libraries():
-            if media_type in library.media_types and library.title not in skipped:
-                yield from self._get_media(library=library, media_type=media_type)
+        for library in self.libraries(media_type=media_type, skip_libraries=skip_libraries):
+            yield from self.library_media(library=library, media_type=media_type)
 
     def list_seasons(self, show_id: str) -> list[Season]:
         items = self._fetch_seasons(show_id=show_id)
@@ -170,9 +176,5 @@ class BaseService(ABC):
             raise ServiceError(f"Unable to read '{image}': {err}") from err
         self._upload(item_id=item_id, element=element, body=body, mime_type=mime_type)
 
-    def list(self, media_type: MediaType, skip_libraries: Iterable[str] = ()) -> list[Media]:
-        return list(self.iter_media(media_type=media_type, skip_libraries=skip_libraries))
-
-    def get(self, media_type: MediaType, tmdb_id: int) -> Media | None:
-        items = self.iter_media(media_type=media_type)
-        return next((x for x in items if x.tmdb_id == tmdb_id), None)
+    def find(self, media_type: MediaType, tmdb_id: int) -> list[Media]:
+        return [x for x in self.iter_media(media_type=media_type) if x.tmdb_id == tmdb_id]

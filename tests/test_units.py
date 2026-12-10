@@ -1,10 +1,12 @@
+import os
 import sqlite3
+import stat
 from pathlib import Path
 
 import pytest
 from msgspec import ValidationError, convert
 
-from lumora.cli.enum import enum_arg
+from lumora.cli._common import enum_arg
 from lumora.cli.set import _parse_set_id
 from lumora.errors import ServiceError
 from lumora.mediux import Image
@@ -147,6 +149,34 @@ class TestSettings:
         settings_file.write_text('[services.plex]\nbase-url = "plex.local"\n')
         with pytest.raises(ValidationError):
             Settings.load()
+
+    def test_file_is_kept_up_to_date(self, settings_file: Path) -> None:
+        settings_file.write_text('removed-field = true\npriority-usernames = ["Alpha"]\n')
+        Settings.load().save()
+        content = settings_file.read_text()
+        assert "removed-field" not in content
+        assert "exclude-usernames" in content
+        assert Settings.load().priority_usernames == ["Alpha"]
+
+    def test_unchanged_file_is_not_rewritten(self, settings_file: Path) -> None:
+        Settings.load().save()
+        before = settings_file.stat()
+        Settings.load().save()
+        after = settings_file.stat()
+        assert (before.st_ino, before.st_mtime_ns) == (after.st_ino, after.st_mtime_ns)
+        assert [x.name for x in settings_file.parent.iterdir()] == [settings_file.name]
+
+    @pytest.mark.skipif(os.name != "posix", reason="POSIX permissions")
+    def test_file_permissions(self, settings_file: Path) -> None:
+        Settings().save()
+        assert stat.S_IMODE(settings_file.stat().st_mode) == 0o600
+        settings_file.chmod(0o640)
+        Settings(priority_usernames=["Alpha"]).save()
+        assert stat.S_IMODE(settings_file.stat().st_mode) == 0o640
+
+    def test_covers_path_expands_user(self, settings_file: Path) -> None:
+        settings_file.write_text('[covers]\npath = "~/covers"\n')
+        assert Settings.load().covers.path == Path.home() / "covers"
 
     def test_tokens_are_masked(self) -> None:
         settings = Settings()

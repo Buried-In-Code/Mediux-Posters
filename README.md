@@ -51,12 +51,20 @@ _Jellyfin Collections are not yet supported._
 
 - `lumora sync <service>` updates a single media server per run.
 - Movies in a Mediux collection use the collection's sets first, then the movie's own sets, on every service (even without collection support).
-- Sets are checked in order of `priority-usernames`, then the set previously used, then newest first, and stop once every image is found:
+- Sets are checked in order of `priority-usernames`, then the set previously used, then most recently updated, and stop once every image is found:
   - **Show, Collection, Movie:** Poster, Backdrop, Logo, SquareArt (Plex only), Thumb (Jellyfin Shows and Movies only)
   - **Season:** Poster, Backdrop
   - **Episode:** TitleCard
-- Uploaded images are tracked in `~/.local/state/lumora/artwork.sqlite`, so only new or changed artwork is uploaded.\
-  Use `--force` to re-upload everything.
+- With `--interactive`, you pick between multiple sets from a priority user; your pick replaces any previously uploaded artwork.\
+  If it's missing images you're asked again while that user has more than one set left, otherwise the remaining sets are used.
+- Uploaded images are tracked in `~/.cache/lumora/artwork.sqlite`, so only new or changed artwork is uploaded.\
+  Artwork from a set that has since been removed from Mediux is kept, unless a higher-priority set is available.
+- Mediux results are refreshed every 6 hours, so new sets and images show up on the next sync after that.\
+  Use `--force` to re-check Mediux immediately and re-upload everything.
+- `lumora set` applies the set to every copy of the matching media (e.g. a 4K and 1080p library), replacing any previously uploaded artwork.\
+  A later `lumora sync` may replace it again if a higher-priority set is available.
+- A failed download or upload is logged and that media is skipped; the rest of the run continues.\
+  The command exits with `1` if anything failed, otherwise `0`.
 - To enable support for Collections in Plex, each Collection needs to have a label with its tmdb-id, in the format of `tmdb-<number>`.\
   If using Kometa, refer to [this comment](https://github.com/Buried-In-Code/Mediux-Posters/issues/12#issuecomment-2622002859) to have Kometa add these labels.
 
@@ -102,7 +110,7 @@ token = "<Token>"
 
 - `kometa-integration`
 
-  If enabled, will remove the `Overlay` label from any Plex media Lumora uploads a poster/backdrop/title-card to.
+  If enabled, will remove the `Overlay` label from any Plex media Lumora uploads an image to.
 
 - `only-priority-usernames`
 

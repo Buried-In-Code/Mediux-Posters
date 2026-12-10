@@ -11,6 +11,7 @@ from rich.text import Text
 
 from lumora import get_cache_home, get_config_home
 from lumora.console import CONSOLE
+from lumora.utils import write_atomic
 
 LOGGER = logging.getLogger(__name__)
 HttpUrl = Annotated[str, Meta(max_length=2083, pattern=r"^https?://[^\s/$.?#].[^\s]*$")]
@@ -23,6 +24,9 @@ class SettingsStruct(Struct, rename="kebab"): ...
 class CoversSettings(SettingsStruct):
     path: Path = field(default_factory=lambda: get_cache_home() / "covers")
     store: bool = True
+
+    def __post_init__(self) -> None:
+        self.path = self.path.expanduser()
 
 
 class ServiceSettings(SettingsStruct):
@@ -64,8 +68,10 @@ class Settings(SettingsStruct):
         return convert(content, cls, dec_hook=_decode_hook)
 
     def save(self) -> Self:
-        content = _none_to_blank(value=to_builtins(self, enc_hook=_encode_hook))
-        self._file.write_bytes(encode(content))
+        content = encode(_none_to_blank(value=to_builtins(self, enc_hook=_encode_hook)))
+        if self._file.exists() and self._file.read_bytes() == content:
+            return self
+        write_atomic(path=self._file, content=content)
         return self
 
     @classmethod

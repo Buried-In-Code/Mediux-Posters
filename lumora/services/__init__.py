@@ -3,6 +3,7 @@ __all__ = [
     "Collection",
     "Episode",
     "Jellyfin",
+    "Library",
     "Media",
     "Movie",
     "Plex",
@@ -16,7 +17,7 @@ from enum import StrEnum
 
 from lumora.errors import ServiceError
 from lumora.services._base import BaseService
-from lumora.services._models import Collection, Episode, Media, Movie, Season, Show
+from lumora.services._models import Collection, Episode, Library, Media, Movie, Season, Show
 from lumora.services.jellyfin import Jellyfin
 from lumora.services.plex import Plex
 from lumora.settings import Settings

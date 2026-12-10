@@ -28,12 +28,14 @@ from lumora import USER_AGENT, get_cache_home, get_config_home
 from lumora.console import CONSOLE
 from lumora.errors import AuthenticationError, MediuxError, ServiceError
 from lumora.mediux.schemas import CollectionSet, Image, MovieDetails, MovieSet, SetSummary, ShowSet
+from lumora.utils import write_atomic
 
 LOGGER = logging.getLogger(__name__)
 T = TypeVar("T")
 
 CLIENT_ID: Final[str] = "NhpKrVFrJmAdpCvYLWiBJMkQFnBTMSqL"
-API_BASE: Final[str] = "https://api.mediux.io"
+API_HOST: Final[str] = "api.mediux.io"
+API_BASE: Final[str] = f"https://{API_HOST}"
 IMAGE_BASE: Final[str] = "https://img.mediux.io"
 WEB_BASE: Final[str] = "https://mediux.io"
 DEVICE_CODE_URL: Final[str] = f"{API_BASE}/api/auth/device/code"
@@ -46,6 +48,8 @@ TOKEN_LEEWAY: Final[int] = 60
 SLOW_DOWN_STEP: Final[int] = 5
 IDLE_LIMIT: Final[timedelta] = timedelta(days=90)
 EDGE_RATE_LIMIT_BACKOFF: Final[int] = 600
+SET_EXPIRY: Final[timedelta] = timedelta(hours=6)
+METADATA_EXPIRY: Final[timedelta] = timedelta(days=14)
 
 
 class CachedLimiterSession(CacheMixin, LimiterMixin, Session): ...
@@ -133,15 +137,7 @@ class _TokenManager:
             return None
 
     def _save(self, token: _Token) -> None:
-        fd, tmp = tempfile.mkstemp(dir=self.token_file.parent, prefix=".token-")
-        try:
-            with os.fdopen(fd, "wb") as stream:
-                stream.write(encode(token))
-                os.fsync(stream.fileno())
-            Path(tmp).replace(self.token_file)
-        except BaseException:
-            Path(tmp).unlink(missing_ok=True)
-            raise
+        write_atomic(path=self.token_file, content=encode(token))
 
     def start_device_login(self) -> DeviceCode:
         response = _post(DEVICE_CODE_URL, scope=SCOPE, resource=API_BASE)
@@ -230,17 +226,26 @@ class Mediux:
         self,
         timeout: timedelta = timedelta(seconds=30),
         cache_path: Path | None = None,
-        cache_expiry: timedelta = timedelta(days=14),
         ratelimit_path: Path | None = None,
+        *,
+        refresh: bool = False,
     ) -> None:
         self.timeout = timeout.total_seconds()
         self._oauth = _TokenManager()
+        # Mediux marks every response `no-cache`; honouring it would revalidate (and count
+        # against the rate limit) on every request, so expiry is set here instead.
         self._session = CachedLimiterSession(
             backend=SQLiteCache(
                 db_path=cache_path or (get_cache_home() / "mediux-cache.sqlite"), serializer="json"
             ),
-            expire_after=cache_expiry,
-            cache_control=True,
+            expire_after=SET_EXPIRY,
+            urls_expire_after={
+                f"{API_HOST}/*/sets": SET_EXPIRY,
+                f"{API_HOST}/*/tmdb/*": METADATA_EXPIRY,
+                f"{API_HOST}/movies/*": METADATA_EXPIRY,
+            },
+            allowable_codes=(200, 302),
+            always_revalidate=refresh,
             per_minute=20,
             per_hour=200,
             per_day=2_000,
@@ -405,19 +410,24 @@ class Mediux:
             url = f"{IMAGE_BASE}/assets/jpg/{image.id}.jpg"
         else:
             url = f"{IMAGE_BASE}/assets/original/{image.id}.{image.extension}"
+        fd, tmp = tempfile.mkstemp(dir=output.parent, prefix=f".{output.name}.", suffix=".part")
         try:
             with (
+                os.fdopen(fd, "wb") as stream,
                 self._get(url=url, stream=True, expire_after=DO_NOT_CACHE) as response,
                 Progress(console=CONSOLE, expand=True) as progress,
-                output.open("wb") as stream,
             ):
                 task = progress.add_task(
-                    f"Downloading {parent_str}/{output.name}",
+                    f"Downloading {escape(parent_str)}/{output.name}",
                     total=int(response.headers.get("Content-Length", 0)) or None,
                 )
                 for chunk in response.iter_content(chunk_size=8192):
                     stream.write(chunk)
                     progress.advance(task, len(chunk))
-        except RequestException as err:
-            output.unlink(missing_ok=True)
-            raise ServiceError(str(err)) from err
+            Path(tmp).replace(output)
+        except (ServiceError, RequestException, OSError) as err:
+            Path(tmp).unlink(missing_ok=True)
+            raise ServiceError(f"Unable to download {url}: {err}") from err
+        except BaseException:
+            Path(tmp).unlink(missing_ok=True)
+            raise

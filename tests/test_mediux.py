@@ -1,15 +1,18 @@
 import json
 import re
 from collections.abc import Iterator
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
 import requests_mock
 from msgspec import convert
+from requests import ConnectionError  # noqa: A004
+from requests_cache.policy import get_url_expiration
 
-from lumora.errors import MediuxError
+from lumora.errors import MediuxError, ServiceError
 from lumora.mediux import CollectionSet, Image, Mediux, MovieSet, ShowSet
-from lumora.mediux.service import API_BASE, IMAGE_BASE
+from lumora.mediux.service import API_BASE, IMAGE_BASE, METADATA_EXPIRY, SET_EXPIRY
 from tests.helpers import image, modes
 
 FIXTURES = Path(__file__).parent / "fixtures" / "mediux"
@@ -151,22 +154,60 @@ class TestMocked:
         assert mediux.list_movie_sets(tmdb_id=FIGHT_CLUB) == first
         assert [x.url for x in mock.request_history].count(sets_url) == 1
 
-    def test_etag_revalidation(self, mocked: tuple[Mediux, requests_mock.Mocker]) -> None:
-        mediux, mock = mocked
+    @pytest.mark.parametrize(
+        ("path", "expiry"),
+        [
+            (f"/movies/{FIGHT_CLUB}/sets", SET_EXPIRY),
+            (f"/shows/{BREAKING_BAD}/sets", SET_EXPIRY),
+            (f"/movies/tmdb/{FIGHT_CLUB}", METADATA_EXPIRY),
+            (f"/movies/{FIGHT_CLUB}", METADATA_EXPIRY),
+            ("/movie-set/1", SET_EXPIRY),
+        ],
+    )
+    def test_expiry(
+        self, mocked: tuple[Mediux, requests_mock.Mocker], path: str, expiry: timedelta
+    ) -> None:
+        mediux, _ = mocked
+        settings = mediux._session.settings  # noqa: SLF001
+        url_expiry = get_url_expiration(f"{API_BASE}{path}", settings.urls_expire_after)
+        assert (url_expiry or settings.expire_after) == expiry
+
+    def test_refresh_revalidates(self, tmp_path: Path) -> None:
         url = f"{API_BASE}/movie-set/1"
         body = _fixture("movie-set-52895")
+        paths = {"cache_path": tmp_path / "cache.sqlite", "ratelimit_path": tmp_path / "rl.sqlite"}
+        with requests_mock.Mocker() as mock:
+            mock.get(
+                url,
+                [
+                    {"json": body, "headers": {"ETag": '"v1"', "Cache-Control": "no-cache"}},
+                    {"status_code": 304, "headers": {"ETag": '"v1"'}},
+                ],
+            )
+            with Mediux(**paths) as mediux:
+                first = mediux.get_movie_set(set_id=1)
+                assert mediux.get_movie_set(set_id=1) == first
+            assert mock.call_count == 1
+            with Mediux(**paths, refresh=True) as mediux:
+                assert mediux.get_movie_set(set_id=1) == first
+            assert mock.call_count == 2
+            assert mock.last_request
+            assert mock.last_request.headers["If-None-Match"] == '"v1"'
+
+    def test_failed_download_keeps_existing_file(
+        self, mocked: tuple[Mediux, requests_mock.Mocker], tmp_path: Path
+    ) -> None:
+        mediux, mock = mocked
+        poster = convert(image("broken"), Image)
         mock.get(
-            url,
-            [
-                {"json": body, "headers": {"ETag": '"v1"', "Cache-Control": "no-cache"}},
-                {"status_code": 304, "headers": {"ETag": '"v1"'}},
-            ],
+            f"{IMAGE_BASE}/assets/original/{poster.id}.jpg", exc=ConnectionError("Connection reset")
         )
-        first = mediux.get_movie_set(set_id=1)
-        second = mediux.get_movie_set(set_id=1)
-        assert first == second
-        assert mock.last_request
-        assert mock.last_request.headers["If-None-Match"] == '"v1"'
+        output = tmp_path / "poster.jpg"
+        output.write_bytes(b"old")
+        with pytest.raises(ServiceError, match=r"Unable to download .*: Connection reset"):
+            mediux.download_image(image=poster, output=output, parent_str="")
+        assert [x.name for x in tmp_path.glob("*poster*")] == ["poster.jpg"]
+        assert output.read_bytes() == b"old"
 
     @pytest.mark.parametrize("headers", [{"Retry-After": "120"}, {}])
     def test_rate_limit_pauses_requests(

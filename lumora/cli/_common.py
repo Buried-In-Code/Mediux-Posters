@@ -1,17 +1,29 @@
-__all__ = ["add_common_arguments", "start"]
+__all__ = ["add_common_arguments", "enum_arg", "start"]
 
 import logging
 from argparse import ArgumentParser
+from collections.abc import Callable
+from enum import Enum
 from platform import python_version
 
 from lumora import __version__
-from lumora.cli.enum import enum_arg
 from lumora.console import setup_logging
 from lumora.errors import ServiceError
 from lumora.services import BaseService, ServiceName, create_service
 from lumora.settings import Settings
 
 LOGGER = logging.getLogger(__name__)
+
+
+def enum_arg(enum_type: type[Enum]) -> Callable[[str], Enum]:
+    def convert(value: str) -> Enum:
+        value = value.lower()
+        for member in enum_type:
+            if member.value.lower() == value or member.name.lower() == value:
+                return member
+        raise ValueError(f"invalid choice: {value}")
+
+    return convert
 
 
 def add_common_arguments(parser: ArgumentParser) -> None:

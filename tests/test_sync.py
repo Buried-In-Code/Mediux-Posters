@@ -7,7 +7,7 @@ import pytest
 from msgspec import convert
 
 from lumora.cli import build_parser
-from lumora.mediux import Image
+from lumora.mediux import Image, MovieDetails
 from lumora.services import Episode, Movie, Season, Show
 from lumora.settings import CoversSettings, Settings
 from lumora.sync import ArtworkCache, Syncer
@@ -141,34 +141,88 @@ class TestPriority:
         _sync_film(make)
         assert _uploaded(service) == {POSTER: image_id("cp"), BACKDROP: image_id("mb")}
 
-    def test_interactive_choice(
+
+class TestInteractive:
+    @pytest.fixture
+    def answers(self, monkeypatch: pytest.MonkeyPatch) -> list[int | None]:
+        queue: list[int | None] = []
+        self.prompts: list[list[int]] = []
+
+        def select(message: str, choices: list, **_: Any) -> SimpleNamespace:  # noqa: ARG001
+            self.prompts.append([x.value for x in choices])
+            return SimpleNamespace(ask=lambda: queue.pop(0))
+
+        monkeypatch.setattr("lumora.sync.engine.select", select)
+        return queue
+
+    def test_choice_beats_cache_and_sticks(
         self,
         make: Callable[..., Syncer],
         mediux: FakeMediux,
         service: FakeService,
-        monkeypatch: pytest.MonkeyPatch,
+        answers: list[int | None],
     ) -> None:
         mediux.add(movie_set(1, "Alpha", 1, poster=image("older")))
         mediux.add(movie_set(2, "Alpha", 1, poster=image("newer")))
-        prompts: list[list[int]] = []
-
-        def select(message: str, choices: list, **_: Any) -> SimpleNamespace:  # noqa: ARG001
-            prompts.append([x.value for x in choices])
-            return SimpleNamespace(ask=lambda: 1)
-
-        monkeypatch.setattr("lumora.sync.engine.select", select)
+        _sync_film(make)
+        assert _uploaded(service) == {POSTER: image_id("newer")}
+        answers.append(1)
         _sync_film(make, interactive=True)
-        assert prompts == [[2, 1]]
+        assert self.prompts == [[2, 1]]
         assert _uploaded(service) == {POSTER: image_id("older")}
+        service.uploads.clear()
+        _sync_film(make)
+        assert service.uploads == []
 
-    def test_interactive_cancel(
-        self, make: Callable[..., Syncer], mediux: FakeMediux, monkeypatch: pytest.MonkeyPatch
+    def test_reprompts_while_creator_has_choices(
+        self,
+        make: Callable[..., Syncer],
+        mediux: FakeMediux,
+        service: FakeService,
+        answers: list[int | None],
     ) -> None:
         mediux.add(movie_set(1, "Alpha", 1, poster=image("p1")))
         mediux.add(movie_set(2, "Alpha", 1, poster=image("p2")))
-        monkeypatch.setattr(
-            "lumora.sync.engine.select", lambda *_, **__: SimpleNamespace(ask=lambda: None)
-        )
+        mediux.add(movie_set(3, "Alpha", 1, backdrop=image("b3")))
+        answers.extend([1, 2])
+        _sync_film(make, interactive=True)
+        assert self.prompts == [[3, 2, 1], [3, 2]]
+        assert _uploaded(service) == {POSTER: image_id("p1"), BACKDROP: image_id("b3")}
+
+    def test_falls_through_to_next_creator(
+        self,
+        make: Callable[..., Syncer],
+        mediux: FakeMediux,
+        service: FakeService,
+        answers: list[int | None],
+    ) -> None:
+        mediux.add(movie_set(1, "Alpha", 1, poster=image("p1")))
+        mediux.add(movie_set(2, "Alpha", 1, poster=image("p2")))
+        mediux.add(movie_set(3, "Beta", 1, backdrop=image("b3")))
+        answers.append(2)
+        _sync_film(make, interactive=True)
+        assert self.prompts == [[2, 1]]
+        assert _uploaded(service) == {POSTER: image_id("p2"), BACKDROP: image_id("b3")}
+        assert mediux.fetched == [2, 1, 3]
+
+    def test_no_prompt_once_filled(
+        self, make: Callable[..., Syncer], mediux: FakeMediux, answers: list[int | None]
+    ) -> None:
+        mediux.add(movie_set(1, "Other", 1, poster=image("p1"), backdrop=image("b1")))
+        mediux.add(movie_set(2, "Alpha", 1, poster=image("p2"), backdrop=image("b2")))
+        mediux.add(movie_set(3, "Alpha", 1, poster=image("p3")))
+        mediux.add(movie_set(4, "Beta", 1, poster=image("p4")))
+        mediux.add(movie_set(5, "Beta", 1, poster=image("p5")))
+        answers.append(2)
+        _sync_film(make, interactive=True)
+        assert self.prompts == [[3, 2]]
+
+    def test_cancel(
+        self, make: Callable[..., Syncer], mediux: FakeMediux, answers: list[int | None]
+    ) -> None:
+        mediux.add(movie_set(1, "Alpha", 1, poster=image("p1")))
+        mediux.add(movie_set(2, "Alpha", 1, poster=image("p2")))
+        answers.append(None)
         with pytest.raises(SystemExit):
             _sync_film(make, interactive=True)
 
@@ -232,6 +286,29 @@ class TestResync:
         _sync_film(make)
         assert _uploaded(service) == {POSTER: image_id("p2")}
 
+    def test_deleted_higher_priority_set_is_kept(
+        self, make: Callable[..., Syncer], mediux: FakeMediux, service: FakeService
+    ) -> None:
+        mediux.add(movie_set(1, "Alpha", 1, poster=image("p1")))
+        _sync_film(make)
+        mediux.listings.clear()
+        mediux.add(movie_set(2, "Other", 1, poster=image("p2")))
+        service.uploads.clear()
+        _sync_film(make)
+        assert service.uploads == []
+        _sync_film(make, force=True)
+        assert _uploaded(service) == {POSTER: image_id("p2")}
+
+    def test_deleted_set_is_replaced_at_same_rank(
+        self, make: Callable[..., Syncer], mediux: FakeMediux, service: FakeService
+    ) -> None:
+        mediux.add(movie_set(1, "Other", 1, poster=image("p1")))
+        _sync_film(make)
+        mediux.listings.clear()
+        mediux.add(movie_set(2, "Someone", 1, poster=image("p2")))
+        _sync_film(make)
+        assert _uploaded(service) == {POSTER: image_id("p2")}
+
     def test_updated_image_in_same_set(
         self, make: Callable[..., Syncer], mediux: FakeMediux, service: FakeService
     ) -> None:
@@ -266,6 +343,67 @@ class TestResync:
         assert uploads == [1, 1, 0]
 
 
+class TestFailures:
+    SECOND = Movie(id="m2", title="Second", tmdb_id=2)
+
+    @pytest.fixture(autouse=True)
+    def library(self, mediux: FakeMediux, service: FakeService) -> None:
+        service.media[MediaType.MOVIE] = {"Movies": [FILM, self.SECOND]}
+        mediux.add(movie_set(1, "Someone", 1, poster=image("fallback")))
+        mediux.add(movie_set(2, "Other", 1, poster=image("p1"), backdrop=image("b1")))
+        mediux.add(movie_set(3, "Other", 2, poster=image("p3")))
+
+    def test_download_failure_skips_to_next_media(
+        self, make: Callable[..., Syncer], mediux: FakeMediux, service: FakeService
+    ) -> None:
+        mediux.broken_images.add(image_id("p1"))
+        syncer = make()
+        syncer.sync(media_type=MediaType.MOVIE)
+        assert service.uploads == [("m2", POSTER, image_id("p3"))]
+        assert syncer.failures == 1
+
+    def test_upload_failure_is_retried_next_sync(
+        self, make: Callable[..., Syncer], service: FakeService
+    ) -> None:
+        service.broken_items.add("m1")
+        syncer = make()
+        syncer.sync(media_type=MediaType.MOVIE)
+        assert syncer.failures == 1
+        service.broken_items.clear()
+        make().sync(media_type=MediaType.MOVIE)
+        assert [x[0] for x in service.uploads] == ["m2", "m1", "m1"]
+
+    def test_library_failure_continues(
+        self, make: Callable[..., Syncer], service: FakeService
+    ) -> None:
+        service.media[MediaType.MOVIE] = {"Broken": [FILM], "Movies": [self.SECOND]}
+        service.broken_libraries.add("Broken")
+        syncer = make()
+        syncer.sync(media_type=MediaType.MOVIE)
+        assert service.uploads == [("m2", POSTER, image_id("p3"))]
+        assert syncer.failures == 1
+
+    def test_unexpected_error_continues(
+        self,
+        make: Callable[..., Syncer],
+        mediux: FakeMediux,
+        service: FakeService,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        get_movie = mediux.get_movie
+
+        def broken(tmdb_id: int) -> MovieDetails:
+            if tmdb_id == FILM.tmdb_id:
+                raise RuntimeError("Boom")
+            return get_movie(tmdb_id=tmdb_id)
+
+        monkeypatch.setattr(mediux, "get_movie", broken)
+        syncer = make()
+        syncer.sync(media_type=MediaType.MOVIE)
+        assert service.uploads == [("m2", POSTER, image_id("p3"))]
+        assert syncer.failures == 1
+
+
 class TestSlots:
     def test_show_seasons_and_episodes(
         self, make: Callable[..., Syncer], mediux: FakeMediux, service: FakeService
@@ -294,7 +432,7 @@ class TestSlots:
     def test_apply_collection_set(
         self, make: Callable[..., Syncer], service: FakeService, caplog: pytest.LogCaptureFixture
     ) -> None:
-        service.media[MediaType.MOVIE] = [FILM]
+        service.media[MediaType.MOVIE] = {"Movies": [FILM]}
         media_set = collection_set(
             1,
             "Other",
@@ -302,19 +440,34 @@ class TestSlots:
             movies={1: {"poster": image("m1")}, 2: {"poster": image("m2")}},
             poster=image("c"),
         )
-        make().apply_set(media_set=media_set)
+        syncer = make()
+        syncer.apply_set(media_set=media_set)
         assert service.uploads == [("m1", POSTER, image_id("m1"))]
+        assert syncer.failures == 0
         assert "No collection found with tmdb-100" in caplog.text
         assert "No movie found with tmdb-2" in caplog.text
 
     def test_apply_set_overrides_cache(
         self, make: Callable[..., Syncer], mediux: FakeMediux, service: FakeService
     ) -> None:
-        service.media[MediaType.MOVIE] = [FILM]
+        copy = Movie(id="m1-4k", title="Film", tmdb_id=1)
+        service.media[MediaType.MOVIE] = {"Movies": [FILM], "4K": [copy]}
         mediux.add(movie_set(1, "Alpha", 1, poster=image("p1")))
         _sync_film(make)
+        service.uploads.clear()
         make().apply_set(media_set=movie_set(2, "Other", 1, poster=image("p2")))
-        assert _uploaded(service) == {POSTER: image_id("p2")}
+        assert service.uploads == [
+            ("m1", POSTER, image_id("p2")),
+            ("m1-4k", POSTER, image_id("p2")),
+        ]
+        service.uploads.clear()
+        _sync_film(make)
+        assert _uploaded(service) == {POSTER: image_id("p1")}
+
+    def test_apply_set_without_match_fails(self, make: Callable[..., Syncer]) -> None:
+        syncer = make()
+        syncer.apply_set(media_set=movie_set(2, "Other", 1, poster=image("p2")))
+        assert syncer.failures == 1
 
 
 class TestFormats:
@@ -370,6 +523,8 @@ def test_sync_command_order(monkeypatch: pytest.MonkeyPatch) -> None:
     synced: list[MediaType] = []
 
     class Recorder:
+        failures = 0
+
         def __init__(self, **_: Any) -> None: ...
 
         def sync(self, media_type: MediaType, skip_libraries: list[str]) -> None:
@@ -391,9 +546,46 @@ def test_sync_command_order(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("lumora.cli.sync.ArtworkCache", Context)
     monkeypatch.setattr("lumora.cli.sync.Syncer", Recorder)
     args = build_parser().parse_args(["sync", "plex", "-L", "Kids"])
-    args.func(args)
+    assert args.func(args) == 0
     assert synced == [MediaType.SHOW, MediaType.COLLECTION, MediaType.MOVIE]
     synced.clear()
     args = build_parser().parse_args(["sync", "plex", "-T", "collection", "-L", "Kids"])
-    args.func(args)
+    Recorder.failures = 1
+    assert args.func(args) == 1
     assert synced == [MediaType.SHOW, MediaType.MOVIE]
+
+
+def test_markup_in_titles(make: Callable[..., Syncer], service: FakeService) -> None:
+    service.media[MediaType.MOVIE] = {"[/b] Library": [Movie(id="m", title="[/b] Film", tmdb_id=1)]}
+    syncer = make()
+    syncer.sync(media_type=MediaType.MOVIE)
+    assert syncer.failures == 0
+
+
+def test_set_command_exit_code(
+    monkeypatch: pytest.MonkeyPatch, mediux: FakeMediux, service: FakeService, tmp_path: Path
+) -> None:
+    service.media[MediaType.MOVIE] = {"Movies": [FILM]}
+    mediux.add(movie_set(1, "Other", 1, poster=image("p1")))
+
+    class Context:
+        def __init__(self, **_: Any) -> None: ...
+
+        def __enter__(self) -> FakeMediux:
+            return mediux
+
+        def __exit__(self, *_: object) -> None: ...
+
+    settings = Settings(covers=CoversSettings(path=tmp_path / "covers"))
+    monkeypatch.setattr("lumora.cli.set.start", lambda **_: (settings, service))
+    monkeypatch.setattr("lumora.cli.set.Mediux", Context)
+    monkeypatch.setattr(
+        "lumora.cli.set.ArtworkCache",
+        lambda service: ArtworkCache(service=service, path=tmp_path / "artwork.sqlite"),
+    )
+    args = build_parser().parse_args(["set", "plex", "1"])
+    assert args.func(args) == 0
+    assert _uploaded(service) == {POSTER: image_id("p1")}
+    for value in ("not-a-set", "404"):
+        args = build_parser().parse_args(["set", "plex", "1", value])
+        assert args.func(args) == 1

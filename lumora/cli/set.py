@@ -3,9 +3,10 @@ __all__ = ["register"]
 import logging
 from argparse import Namespace, _SubParsersAction
 
+from rich.markup import escape
 from rich_argparse import HelpPreviewAction, RichHelpFormatter
 
-from lumora.cli.common import add_common_arguments, start
+from lumora.cli._common import add_common_arguments, start
 from lumora.console import CONSOLE
 from lumora.errors import ServiceError
 from lumora.mediux import Mediux
@@ -41,21 +42,27 @@ def _get_set(mediux: Mediux, set_id: int) -> MediaSet | None:
     )
 
 
-def run(args: Namespace) -> None:
+def run(args: Namespace) -> int:
     settings, service = start(service=args.service, debug=args.debug)
-    with service, Mediux() as mediux, ArtworkCache(service=str(args.service)) as cache:
+    failures = 0
+    with service, Mediux(refresh=True) as mediux, ArtworkCache(service=str(args.service)) as cache:
         syncer = Syncer(service=service, mediux=mediux, cache=cache, settings=settings)
         for idx, value in enumerate(args.sets, start=1):
             if (set_id := _parse_set_id(value=value)) is None:
-                LOGGER.warning("'%s' isn't a Mediux set URL or id", value)
+                LOGGER.error("'%s' isn't a Mediux set URL or id", value)
+                failures += 1
                 continue
             try:
                 with CONSOLE.status(rf"\[Mediux] Fetching set {set_id}"):
                     media_set = _get_set(mediux=mediux, set_id=set_id)
-                if media_set is None:
-                    LOGGER.warning("[Mediux] No set found with id %d", set_id)
-                    continue
-                CONSOLE.print(rf"[{idx}/{len(args.sets)}] {media_set.title} \[set-{set_id}]")
-                syncer.apply_set(media_set=media_set)
             except ServiceError as err:
-                LOGGER.error("Unable to apply set %d: %s", set_id, err)
+                LOGGER.error("Unable to fetch set %d: %s", set_id, err)
+                failures += 1
+                continue
+            if media_set is None:
+                LOGGER.error("[Mediux] No set found with id %d", set_id)
+                failures += 1
+                continue
+            CONSOLE.print(rf"[{idx}/{len(args.sets)}] {escape(media_set.title)} \[set-{set_id}]")
+            syncer.apply_set(media_set=media_set)
+    return 1 if failures or syncer.failures else 0

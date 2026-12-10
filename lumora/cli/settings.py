@@ -17,5 +17,6 @@ def register(subparsers: _SubParsersAction) -> None:
     parser.set_defaults(func=run)
 
 
-def run(args: Namespace) -> None:  # noqa: ARG001
+def run(args: Namespace) -> int:  # noqa: ARG001
     Settings.display()
+    return 0
