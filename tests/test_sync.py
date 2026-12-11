@@ -8,7 +8,7 @@ from msgspec import convert
 
 from lumora.cli import build_parser
 from lumora.mediux import Image, MovieDetails
-from lumora.services import Episode, Movie, Season, Show
+from lumora.services import Collection, Episode, Movie, Season, Show
 from lumora.settings import CoversSettings, Settings
 from lumora.sync import ArtworkCache, Syncer
 from lumora.sync.engine import Slot
@@ -316,6 +316,36 @@ class TestInteractive:
         _sync_film(make, interactive=True)
         _sync_film(make, interactive=True, force=True)
         assert self.prompts == [[2, 1], [2, 1]]
+
+    def test_choice_is_reused_for_collection_movies(
+        self,
+        make: Callable[..., Syncer],
+        mediux: FakeMediux,
+        service: FakeService,
+        answers: list[int | None],
+    ) -> None:
+        movies = {
+            1: {"poster": image("1-old"), "backdrop": image("1-old-b")},
+            2: {"poster": image("2-old")},
+        }
+        mediux.add(collection_set(1, "Alpha", 100, movies=movies, poster=image("c-old")))
+        movies = {1: {"poster": image("1-new")}, 2: {"poster": image("2-new")}}
+        mediux.add(collection_set(2, "Alpha", 100, movies=movies, poster=image("c-new")))
+        mediux.collections.update({1: 100, 2: 100})
+        syncer = make(interactive=True)
+        answers.append(1)
+        syncer.sync_media(
+            media_type=MediaType.COLLECTION, media=Collection(id="c", title="C", tmdb_id=100)
+        )
+        syncer.sync_media(media_type=MediaType.MOVIE, media=FILM)
+        syncer.sync_media(media_type=MediaType.MOVIE, media=Movie(id="m2", title="Two", tmdb_id=2))
+        assert self.prompts == [[2, 1]]
+        assert sorted(service.uploads) == [
+            ("c", POSTER, image_id("c-old")),
+            ("m1", BACKDROP, image_id("1-old-b")),
+            ("m1", POSTER, image_id("1-old")),
+            ("m2", POSTER, image_id("2-old")),
+        ]
 
     def test_falls_through_to_next_creator(
         self,

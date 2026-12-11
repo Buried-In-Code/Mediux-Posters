@@ -88,6 +88,7 @@ class Syncer:
         self.interactive = interactive
         self.force = force
         self.failures = 0
+        self._chosen: set[tuple[MediaType, int]] = set()
         self._priority = {x.casefold(): i for i, x in enumerate(settings.priority_usernames)}
         self._excluded = frozenset(x.casefold() for x in settings.exclude_usernames)
         self._mediux: dict[
@@ -224,9 +225,11 @@ class Syncer:
             options = [
                 x for x in remaining if any(self._image(slot=y, media_set=x) for y in needed)
             ]
-            if len(options) < 2:
+            chosen = next((x for x in options if (set_type, x.id) in self._chosen), None)
+            if chosen is None and len(options) < 2:
                 break
-            media_set = self._choose(set_type=set_type, options=options)
+            media_set = chosen or self._choose(set_type=set_type, options=options)
+            self._chosen.add((set_type, media_set.id))
             remaining.remove(media_set)
             pending = self._fill(slots=pending, media_set=media_set, records=records)
         for media_set in remaining:
