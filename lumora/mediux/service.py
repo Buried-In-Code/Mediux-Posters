@@ -1,4 +1,4 @@
-__all__ = ["Mediux"]
+__all__ = ["WEB_BASE", "Mediux"]
 
 import logging
 import os
@@ -8,7 +8,7 @@ from collections.abc import Collection
 from datetime import timedelta
 from pathlib import Path
 from typing import Any, Final, Self, TypeVar
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse
 
 import requests
 from filelock import FileLock
@@ -350,15 +350,22 @@ class Mediux:
     def _list_sets(
         self, family: str, tmdb_id: int, exclude_usernames: Collection[str]
     ) -> list[SetSummary]:
+        path = self._resolve(family=family, tmdb_id=tmdb_id)
+        if path is None:
+            return []
+        sets = self._get_data(url=f"{path}/sets", type_=list[SetSummary])
+        excluded = {x.lower() for x in exclude_usernames}
+        return [x for x in sets if x.creator.username.lower() not in excluded]
+
+    def _resolve(self, family: str, tmdb_id: int) -> str | None:
         try:
             lookup = self._get(url=f"/{family}/tmdb/{tmdb_id}", allow_redirects=False)
         except MediuxError as err:
             if err.status == 404:
-                return []
+                return None
             raise
-        sets = self._get_data(url=f"{lookup.headers['Location']}/sets", type_=list[SetSummary])
-        excluded = {x.lower() for x in exclude_usernames}
-        return [x for x in sets if x.creator.username.lower() not in excluded]
+        # Caches from earlier versions hold the followed redirect rather than the 302.
+        return lookup.headers.get("Location") or urlparse(lookup.url).path
 
     def _get_or_none(self, url: str, type_: type[T]) -> T | None:
         try:
@@ -384,7 +391,8 @@ class Mediux:
         return self._list_sets("collections", tmdb_id=tmdb_id, exclude_usernames=exclude_usernames)
 
     def get_movie(self, tmdb_id: int) -> MovieDetails | None:
-        return self._get_or_none(url=f"/movies/tmdb/{tmdb_id}", type_=MovieDetails)
+        path = self._resolve(family="movies", tmdb_id=tmdb_id)
+        return None if path is None else self._get_or_none(url=path, type_=MovieDetails)
 
     def get_show_set(self, set_id: int) -> ShowSet | None:
         return self._get_or_none(url=f"/show-set/{set_id}", type_=ShowSet)

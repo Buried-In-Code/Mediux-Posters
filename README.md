@@ -50,19 +50,20 @@ _Jellyfin Collections are not yet supported._
 ## Notes
 
 - `lumora sync <service>` updates a single media server per run.
-- Movies in a Mediux collection use the collection's sets first, then the movie's own sets, on every service (even without collection support).
-- Sets are checked in order of `priority-usernames`, then the set previously used, then most recently updated, and stop once every image is found:
+- Movies in a Mediux collection use the collection's sets first, then the movie's own sets for any images still missing, each in the order below, on every service (even without collection support).
+- Sets from `exclude-usernames` are ignored. The rest are checked in order, stopping once every image is found:
+  1. Users in `priority-usernames` order, each user's newest set first (with `--interactive`, you pick when a user has multiple sets with images still needed).
+  2. Everyone else, newest set first.
+- Images checked for:
   - **Show, Collection, Movie:** Poster, Backdrop, Logo, SquareArt (Plex only), Thumb (Jellyfin Shows and Movies only)
   - **Season:** Poster, Backdrop
   - **Episode:** TitleCard
-- With `--interactive`, you pick between multiple sets from a priority user; your pick replaces any previously uploaded artwork.\
-  If it's missing images you're asked again while that user has more than one set left, otherwise the remaining sets are used.
 - Uploaded images are tracked in `~/.cache/lumora/artwork.sqlite`, so only new or changed artwork is uploaded.\
-  Artwork from a set that has since been removed from Mediux is kept, unless a higher-priority set is available.
+  Uploaded artwork is only replaced by a set from a user higher in `priority-usernames`, or by an updated image in the same set; a newer set from the same user doesn't replace it.
 - Mediux results are refreshed every 6 hours, so new sets and images show up on the next sync after that.\
-  Use `--force` to re-check Mediux immediately and re-upload everything.
+  Use `--force` to re-check Mediux immediately and ignore previously uploaded artwork.
 - `lumora set` applies the set to every copy of the matching media (e.g. a 4K and 1080p library), replacing any previously uploaded artwork.\
-  A later `lumora sync` may replace it again if a higher-priority set is available.
+  A later `lumora sync` replaces it if a user higher in `priority-usernames` has a set.
 - A failed download or upload is logged and that media is skipped; the rest of the run continues.\
   The command exits with `1` if anything failed, otherwise `0`.
 - To enable support for Collections in Plex, each Collection needs to have a label with its tmdb-id, in the format of `tmdb-<number>`.\

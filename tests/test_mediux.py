@@ -115,6 +115,10 @@ class TestContract:
         assert fight_club
         assert fight_club.collection is None
 
+    def test_movie_then_sets(self, mediux: Mediux) -> None:
+        assert mediux.get_movie(tmdb_id=FIGHT_CLUB)
+        assert mediux.list_movie_sets(tmdb_id=FIGHT_CLUB)
+
     def test_unknown_ids(self, mediux: Mediux) -> None:
         assert mediux.list_movie_sets(tmdb_id=UNKNOWN) == []
         assert mediux.get_movie(tmdb_id=UNKNOWN) is None
@@ -153,6 +157,11 @@ class TestMocked:
         mediux.download_image(image=poster, output=tmp_path / "x", description="", as_jpg=as_jpg)
         assert mock.last_request
         assert mock.last_request.url == f"{IMAGE_BASE}/{path.format(id=poster.id)}"
+
+    def test_followed_redirect_in_cache(self, mocked: tuple[Mediux, requests_mock.Mocker]) -> None:
+        mediux, _ = mocked
+        mediux._session.get(f"{API_BASE}/movies/tmdb/{FIGHT_CLUB}")  # noqa: SLF001
+        assert mediux.list_movie_sets(tmdb_id=FIGHT_CLUB)
 
     def test_responses_are_cached(self, mocked: tuple[Mediux, requests_mock.Mocker]) -> None:
         mediux, mock = mocked

@@ -25,6 +25,7 @@ from lumora.mediux import (
     SetSummary,
     ShowSet,
 )
+from lumora.mediux.service import WEB_BASE
 from lumora.services import BaseService, Media
 from lumora.settings import Settings
 from lumora.sync.cache import ArtworkCache, Record
@@ -61,6 +62,7 @@ class Slot:
     item_id: str
     kind: ImageKind
     label: str
+    name: str
     locate: Locator
 
     @property
@@ -123,15 +125,23 @@ class Syncer:
             return
         slots = self._slots(media_type=media_type, media=media)
         records = {x.key: record for x in slots if (record := self.cache.get(*x.key))}
-        ordered = self._order(
-            candidates=candidates, sticky={(x.set_type, x.set_id) for x in records.values()}
-        )
-        self._fill(
-            slots=slots,
-            records=records,
-            picks=self._fetch(picks=self._picks(ordered=ordered)),
-            listed={(set_type, x.id) for set_type, x in candidates},
-        )
+        ordered = self._order(candidates=candidates)
+        pending = slots
+        for (set_type, creator), group in groupby(
+            ordered, key=lambda x: (x[0], x[1].creator.username.casefold())
+        ):
+            summaries = [x for _, x in group]
+            if self.interactive and creator in self._priority and len(summaries) > 1:
+                pending = self._fill_interactive(
+                    set_type=set_type, summaries=summaries, slots=pending, records=records
+                )
+            else:
+                for media_set in self._fetch(set_type=set_type, summaries=summaries):
+                    pending = self._fill(slots=pending, media_set=media_set, records=records)
+                    if not pending:
+                        break
+            if not pending:
+                return
 
     def apply_set(self, media_set: MediaSet) -> None:
         set_type = SET_TYPES[type(media_set)]
@@ -157,7 +167,7 @@ class Syncer:
             _print_media(idx=idx, total=len(matches), media=media)
             try:
                 slots = self._slots(media_type=media_type, media=media)
-                self._fill(slots=slots, records={}, picks=[(media_set, True)], force=True)
+                self._fill(slots=slots, media_set=media_set, records={}, force=True)
             except Exception as err:  # noqa: BLE001
                 self._failed(target=f"'{media.display_name}'", err=err)
 
@@ -190,110 +200,113 @@ class Syncer:
     def _precedence(self, set_type: MediaType, creator: str) -> tuple[int, int]:
         return 0 if set_type is MediaType.COLLECTION else 1, self._rank(creator)
 
-    def _order(
-        self, candidates: list[Candidate], sticky: set[tuple[MediaType, int]]
-    ) -> list[Candidate]:
+    def _order(self, candidates: list[Candidate]) -> list[Candidate]:
         return sorted(
             candidates,
             key=lambda x: (
                 *self._precedence(x[0], x[1].creator.username),
-                (x[0], x[1].id) not in sticky,
                 -x[1].updated_at.timestamp(),
                 -x[1].id,
             ),
         )
 
-    def _picks(self, ordered: list[Candidate]) -> Iterator[tuple[Candidate, bool]]:
-        for (set_type, creator), group in groupby(
-            ordered, key=lambda x: (x[0], x[1].creator.username.casefold())
-        ):
-            members = list(group)
-            if self.interactive and creator in self._priority:
-                while len(members) > 1:
-                    picked = self._choose(set_type=set_type, members=members)
-                    members.remove(picked)
-                    yield picked, True
-            yield from ((x, False) for x in members)
+    def _fill_interactive(
+        self,
+        set_type: MediaType,
+        summaries: list[SetSummary],
+        slots: list[Slot],
+        records: dict[tuple[str, ImageKind], Record],
+    ) -> list[Slot]:
+        remaining = list(self._fetch(set_type=set_type, summaries=summaries))
+        pending = slots
+        while True:
+            needed = [x for x in pending if self.force or x.key not in records]
+            options = [
+                x for x in remaining if any(self._image(slot=y, media_set=x) for y in needed)
+            ]
+            if len(options) < 2:
+                break
+            media_set = self._choose(set_type=set_type, options=options)
+            remaining.remove(media_set)
+            pending = self._fill(slots=pending, media_set=media_set, records=records)
+        for media_set in remaining:
+            if not pending:
+                break
+            pending = self._fill(slots=pending, media_set=media_set, records=records)
+        return pending
 
-    def _choose(self, set_type: MediaType, members: list[Candidate]) -> Candidate:
-        creator = members[0][1].creator.username
+    def _choose(self, set_type: MediaType, options: list[MediaSet]) -> MediaSet:
+        creator = options[0].creator.username
         selected = select(
             f"Multiple {set_type} sets found from '{creator}'",
             choices=[
-                Choice(title=[("class:dim", f"{x.id} | "), ("class:title", x.title)], value=x.id)
-                for _, x in members
+                Choice(
+                    title=[("class:dim", f"{x.id} | "), ("class:title", x.title)],
+                    value=x.id,
+                    description=f"{WEB_BASE}/sets/{x.id}",
+                )
+                for x in options
             ],
             style=Style([("dim", "dim")]),
         ).ask()
         if selected is None:
             raise SystemExit(1)
-        return next(x for x in members if x[1].id == selected)
+        return next(x for x in options if x.id == selected)
 
-    def _fetch(self, picks: Iterable[tuple[Candidate, bool]]) -> Iterator[tuple[MediaSet, bool]]:
-        for (set_type, summary), picked in picks:
+    def _fetch(self, set_type: MediaType, summaries: list[SetSummary]) -> Iterator[MediaSet]:
+        for summary in summaries:
             with CONSOLE.status(rf"\[Mediux] Fetching '{escape(summary.title)}'"):
                 media_set = self._mediux[set_type][1](summary.id)
             if media_set:
-                yield media_set, picked
+                yield media_set
+
+    def _image(self, slot: Slot, media_set: MediaSet) -> tuple[Image, bool] | None:
+        image = slot.locate(media_set)
+        if image is None or (as_jpg := self._as_jpg(slot=slot, image=image)) is None:
+            return None
+        return image, as_jpg
 
     def _fill(
         self,
         slots: list[Slot],
+        media_set: MediaSet,
         records: dict[tuple[str, ImageKind], Record],
-        picks: Iterable[tuple[MediaSet, bool]],
-        listed: set[tuple[MediaType, int]] | None = None,
+        *,
         force: bool | None = None,
-    ) -> None:
-        pending = slots
-        for media_set, picked in picks:
-            remaining = []
-            announced = False
-            for slot in pending:
-                image = slot.locate(media_set)
-                if image is None or (as_jpg := self._as_jpg(slot=slot, image=image)) is None:
-                    remaining.append(slot)
-                    continue
-                record = records.get(slot.key)
-                if self._keep(
-                    record=record,
-                    image=image,
-                    media_set=media_set,
-                    picked=picked,
-                    listed=listed or set(),
-                    force=self.force if force is None else force,
-                ):
-                    continue
-                if not announced:
-                    self._announce(media_set=media_set)
-                    announced = True
-                self._apply(slot=slot, image=image, as_jpg=as_jpg, media_set=media_set)
-            pending = remaining
-            if not pending:
-                return
+    ) -> list[Slot]:
+        remaining = []
+        announced = False
+        for slot in slots:
+            found = self._image(slot=slot, media_set=media_set)
+            if found is None:
+                remaining.append(slot)
+                continue
+            image, as_jpg = found
+            if self._keep(
+                record=records.get(slot.key),
+                image=image,
+                media_set=media_set,
+                force=self.force if force is None else force,
+            ):
+                continue
+            if not announced:
+                CONSOLE.print(f"{escape(media_set.title)} by {escape(media_set.creator.username)}")
+                announced = True
+            self._apply(slot=slot, image=image, as_jpg=as_jpg, media_set=media_set)
+        return remaining
 
     def _keep(
-        self,
-        *,
-        record: Record | None,
-        image: Image,
-        media_set: MediaSet,
-        picked: bool,
-        listed: set[tuple[MediaType, int]],
-        force: bool,
+        self, *, record: Record | None, image: Image, media_set: MediaSet, force: bool
     ) -> bool:
         if record is None or force:
             return False
         if record.image_id == str(image.id):
             return True
         set_type = SET_TYPES[type(media_set)]
-        source = (record.set_type, record.set_id)
-        if picked or source == (set_type, media_set.id):
+        if (record.set_type, record.set_id) == (set_type, media_set.id):
             return False
         current = self._precedence(record.set_type, record.creator)
-        candidate = self._precedence(set_type, media_set.creator.username)
-        if current != candidate:
-            return current < candidate
-        return source in listed
+        return current <= self._precedence(set_type, media_set.creator.username)
 
     def _as_jpg(self, slot: Slot, image: Image) -> bool | None:
         if image.format in self.service.mime_types and image.file_size < MAX_IMAGE_SIZE:
@@ -309,17 +322,13 @@ class Syncer:
             return None
         return True
 
-    def _announce(self, media_set: MediaSet) -> None:
-        CONSOLE.print(
-            f"Downloading artwork from '{escape(media_set.title)}'"
-            f" by {escape(media_set.creator.username)}"
-        )
-
     def _apply(self, slot: Slot, image: Image, as_jpg: bool, media_set: MediaSet) -> None:
         path = self.settings.covers.path / f"{image.id}.{'jpg' if as_jpg else image.format}"
-        description = f"{slot.label} {slot.kind.label}"
+        name = "" if isinstance(media_set, MovieSet) else slot.name
+        description = f"{name} {slot.kind.label}".strip()
+        downloaded = not path.exists()
         try:
-            if not path.exists():
+            if downloaded:
                 self.mediux.download_image(
                     image=image, output=path, description=description, as_jpg=as_jpg
                 )
@@ -338,6 +347,8 @@ class Syncer:
                 creator=creator,
             ),
         )
+        colour = "green" if downloaded else "blue"
+        CONSOLE.print(f"  - [{colour}]{escape(description)}[/{colour}]")
         LOGGER.debug(
             "Updated %s for '%s' from '%s' by %s", slot.kind, slot.label, media_set.title, creator
         )
@@ -349,7 +360,11 @@ class Syncer:
             else attrgetter(media_type.value)
         )
         slots = self._item_slots(
-            item_id=media.id, label=media.display_name, images=TITLE_IMAGES, find=find
+            item_id=media.id,
+            label=media.display_name,
+            name=media.display_name if media_type is MediaType.MOVIE else "",
+            images=TITLE_IMAGES,
+            find=find,
         )
         if media_type is MediaType.SHOW:
             with CONSOLE.status(
@@ -365,6 +380,7 @@ class Syncer:
             slots += self._item_slots(
                 item_id=season.id,
                 label=label,
+                name=f"S{season.number:02}",
                 images=SEASON_IMAGES,
                 find=partial(_find_season, number=season.number),
             )
@@ -372,6 +388,7 @@ class Syncer:
                 slots += self._item_slots(
                     item_id=episode.id,
                     label=f"{label}E{episode.number:02}",
+                    name=f"S{season.number:02}E{episode.number:02}",
                     images=EPISODE_IMAGES,
                     find=partial(_find_episode, season=season.number, episode=episode.number),
                 )
@@ -381,11 +398,18 @@ class Syncer:
         self,
         item_id: str,
         label: str,
+        name: str,
         images: dict[ImageKind, str],
         find: Callable[[Any], object | None],
     ) -> list[Slot]:
         return [
-            Slot(item_id=item_id, kind=kind, label=label, locate=_locator(find=find, field=field))
+            Slot(
+                item_id=item_id,
+                kind=kind,
+                label=label,
+                name=name,
+                locate=_locator(find=find, field=field),
+            )
             for kind, field in images.items()
             if kind in self.service.image_kinds
         ]
