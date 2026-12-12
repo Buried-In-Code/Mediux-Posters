@@ -1,0 +1,111 @@
+{
+  "data": {
+    "kind": "showSet",
+    "id": 14534,
+    "title": "Set #14534",
+    "description": null,
+    "creator": {
+      "id": "9c145ec0-4cf6-4dc0-8973-70337091c321",
+      "username": "willtong93"
+    },
+    "language": "en",
+    "group": null,
+    "downloadCount": 38662,
+    "downloadAverage": 553,
+    "createdAt": "2024-02-26T10:42:13.000Z",
+    "updatedAt": "2026-03-26T21:28:09.000Z",
+    "show": {
+      "id": 1396,
+      "title": "Breaking Bad",
+      "year": 2008,
+      "poster": {
+        "id": "e1465804-ac03-4f14-addf-4ed296943198",
+        "extension": "jpg",
+        "language": "en",
+        "width": 1500,
+        "height": 2250,
+        "fileSize": 979050,
+        "createdAt": "2024-02-26T10:42:16.000Z",
+        "updatedAt": "2024-02-26T10:42:16.000Z"
+      },
+      "backdrop": {
+        "id": "0dac4b78-0d8d-41d9-8cef-d2e51fc1f8ef",
+        "extension": "jpg",
+        "language": "en",
+        "width": 1920,
+        "height": 1080,
+        "fileSize": 336937,
+        "createdAt": "2024-02-26T10:42:54.000Z",
+        "updatedAt": "2024-02-26T10:42:54.000Z"
+      },
+      "logo": null,
+      "squareArt": null,
+      "thumb": null,
+      "seasons": [
+        {
+          "id": 3577,
+          "seasonNumber": 0,
+          "poster": {
+            "id": "91b13cc3-45b7-466a-8437-f3ecf37be7a3",
+            "extension": "jpg",
+            "language": "en",
+            "width": 1500,
+            "height": 2250,
+            "fileSize": 2546741,
+            "createdAt": "2024-02-26T10:42:20.000Z",
+            "updatedAt": "2024-02-26T10:42:21.000Z"
+          },
+          "backdrop": null,
+          "episodes": []
+        },
+        {
+          "id": 3572,
+          "seasonNumber": 1,
+          "poster": {
+            "id": "e3646e4f-9b1f-4479-b88b-1482699ce3b8",
+            "extension": "jpg",
+            "language": "en",
+            "width": 1500,
+            "height": 2250,
+            "fileSize": 3543007,
+            "createdAt": "2024-02-26T10:42:26.000Z",
+            "updatedAt": "2024-02-26T10:42:27.000Z"
+          },
+          "backdrop": null,
+          "episodes": [
+            {
+              "id": 62085,
+              "episodeNumber": 1,
+              "title": "Pilot",
+              "titlecard": {
+                "id": "e82680b7-7aed-4cc3-ba60-3e9a72a78c1e",
+                "extension": "jpg",
+                "language": "en",
+                "width": 2500,
+                "height": 1406,
+                "fileSize": 1830172,
+                "createdAt": "2024-02-26T10:42:55.000Z",
+                "updatedAt": "2024-02-28T09:57:47.000Z"
+              }
+            },
+            {
+              "id": 62086,
+              "episodeNumber": 2,
+              "title": "Cat's in the Bag...",
+              "titlecard": {
+                "id": "c79a3c9d-fe45-4f1e-8941-e4c3a3b7d4b9",
+                "extension": "jpg",
+                "language": "en",
+                "width": 2500,
+                "height": 1406,
+                "fileSize": 1063204,
+                "createdAt": "2024-02-26T10:42:56.000Z",
+                "updatedAt": "2024-02-28T09:57:50.000Z"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

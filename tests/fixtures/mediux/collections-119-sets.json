@@ -1,0 +1,43 @@
+{
+  "data": [
+    {
+      "id": 60554,
+      "title": "Set #60554",
+      "creator": {
+        "id": "b13e73c2-aef3-4d14-8df2-76496f67e1a8",
+        "username": "BullockBuster"
+      },
+      "language": "en",
+      "downloadCount": 4,
+      "downloadAverage": 4,
+      "createdAt": "2026-09-29T11:45:12.000Z",
+      "updatedAt": "2026-09-29T11:45:12.000Z"
+    },
+    {
+      "id": 58624,
+      "title": "Set #58624",
+      "creator": {
+        "id": "628e54cc-877a-4771-99d5-bbe6d9af6346",
+        "username": "JourneyOver"
+      },
+      "language": "en",
+      "downloadCount": 26,
+      "downloadAverage": 7,
+      "createdAt": "2026-08-21T01:29:23.000Z",
+      "updatedAt": "2026-08-21T01:29:23.000Z"
+    },
+    {
+      "id": 51721,
+      "title": "The Lord of the Rings Collection - Der Herr der Ringe Set",
+      "creator": {
+        "id": "ee591a84-669a-4960-a795-108404e24550",
+        "username": "MrMagixx"
+      },
+      "language": "de",
+      "downloadCount": 8,
+      "downloadAverage": 2,
+      "createdAt": "2026-06-01T07:43:21.000Z",
+      "updatedAt": "2026-06-01T07:43:21.000Z"
+    }
+  ]
+}

@@ -8,14 +8,10 @@ rules:
     ignore:
       - 'linting.yaml:22'
       - 'publishing.yaml:24'
-      - 'publishing.yaml:45'
-      - 'publishing.yaml:61'
+      - 'publishing.yaml:43'
+      - 'publishing.yaml:59'
       - 'testing.yaml:20'
-      - 'testing.yaml:53'
+      - 'testing.yaml:50'
   undocumented-permissions:
     ignore:
-      - 'publishing.yaml:70'
-  secrets-outside-env:
-    ignore:
-      - 'testing.yaml:49'
-      - 'testing.yaml:50'
+      - 'publishing.yaml:68'

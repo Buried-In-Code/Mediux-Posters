@@ -1,0 +1,13 @@
+{
+  "data": {
+    "kind": "movie",
+    "id": 120,
+    "title": "The Lord of the Rings: The Fellowship of the Ring",
+    "year": 2001,
+    "collection": {
+      "id": 119,
+      "title": "The Lord of the Rings Collection",
+      "year": 2001
+    }
+  }
+}

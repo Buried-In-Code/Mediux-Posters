@@ -1,0 +1,8 @@
+{
+  "data": null,
+  "error": {
+    "code": "resource.notFound",
+    "message": "The requested resource was not found.",
+    "docs": "https://docs.mediux.io/api/errors#resource-notfound"
+  }
+}

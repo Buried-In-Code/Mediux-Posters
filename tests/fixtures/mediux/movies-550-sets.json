@@ -1,0 +1,43 @@
+{
+  "data": [
+    {
+      "id": 52895,
+      "title": "Set #52895",
+      "creator": {
+        "id": "b1ac8c4d-088b-4bc8-83e0-9684b35d9f90",
+        "username": "sexten"
+      },
+      "language": "en",
+      "downloadCount": 18,
+      "downloadAverage": 18,
+      "createdAt": "2026-06-12T03:17:56.000Z",
+      "updatedAt": "2026-06-12T03:17:56.000Z"
+    },
+    {
+      "id": 49695,
+      "title": "Set #49695",
+      "creator": {
+        "id": "cbc54777-922a-4379-aa2d-ef04ec90341f",
+        "username": "Pejamas"
+      },
+      "language": "en",
+      "downloadCount": 17,
+      "downloadAverage": 9,
+      "createdAt": "2026-05-16T15:54:32.000Z",
+      "updatedAt": "2026-05-16T15:54:32.000Z"
+    },
+    {
+      "id": 49402,
+      "title": "Set #49402",
+      "creator": {
+        "id": "ee591a84-669a-4960-a795-108404e24550",
+        "username": "MrMagixx"
+      },
+      "language": "de",
+      "downloadCount": 1,
+      "downloadAverage": 1,
+      "createdAt": "2026-05-10T22:16:35.000Z",
+      "updatedAt": "2026-05-10T22:16:35.000Z"
+    }
+  ]
+}

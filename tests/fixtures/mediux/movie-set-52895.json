@@ -1,0 +1,39 @@
+{
+  "data": {
+    "kind": "movieSet",
+    "id": 52895,
+    "title": "Set #52895",
+    "description": null,
+    "creator": {
+      "id": "b1ac8c4d-088b-4bc8-83e0-9684b35d9f90",
+      "username": "sexten"
+    },
+    "language": "en",
+    "edition": "theatricalCut",
+    "group": null,
+    "downloadCount": 18,
+    "downloadAverage": 18,
+    "createdAt": "2026-06-12T03:17:56.000Z",
+    "updatedAt": "2026-06-12T03:17:56.000Z",
+    "movie": {
+      "id": 550,
+      "title": "Fight Club",
+      "year": 1999,
+      "poster": {
+        "id": "82600c88-25c0-4a47-8fe6-72f6b5ed697a",
+        "extension": "jpg",
+        "language": "en",
+        "edition": "theatricalCut",
+        "width": 2000,
+        "height": 3000,
+        "fileSize": 843329,
+        "createdAt": "2026-06-12T03:17:57.000Z",
+        "updatedAt": "2026-06-12T03:17:57.000Z"
+      },
+      "backdrop": null,
+      "logo": null,
+      "squareArt": null,
+      "thumb": null
+    }
+  }
+}
