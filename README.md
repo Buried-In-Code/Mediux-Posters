@@ -3,7 +3,7 @@
 [![PyPI - Python](https://img.shields.io/pypi/pyversions/lumora.svg?label=Python&style=flat-square&logo=PyPI&logoColor=white)](https://pypi.org/p/lumora)
 [![PyPI - Status](https://img.shields.io/pypi/status/lumora.svg?label=Status&style=flat-square&logo=PyPI&logoColor=white)](https://pypi.org/p/lumora)
 [![PyPI - Version](https://img.shields.io/pypi/v/lumora.svg?label=Version&style=flat-square&logo=PyPI&logoColor=white)](https://pypi.org/p/lumora)
-[![PyPI - License](https://img.shields.io/pypi/l/lumora.svg?label=License&style=flat-square&logo=PyPI&logoColor=white)](https://opensource.org/licenses/MIT)
+[![PyPI - License](https://img.shields.io/pypi/l/lumora.svg?label=License&style=flat-square&logo=PyPI&logoColor=white)](https://opensource.org/licenses/GPL-3.0-or-later)
 
 [![prek](https://img.shields.io/badge/prek-grey?style=flat-square&logo=prek&logoColor=white)](https://github.com/j178/prek)
 [![ruff](https://img.shields.io/badge/ruff-grey?style=flat-square&logo=ruff&logoColor=white)](https://github.com/astral-sh/ruff)
