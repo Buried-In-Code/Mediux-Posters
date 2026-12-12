@@ -65,9 +65,9 @@ Lumora = "lumora.__main__:main"
 lumora = "lumora.__main__:main"
 
 [project.urls]
-Homepage = "https://pypi.org/project/Mediux-Posters"
-Issues = "https://github.com/Buried-In-Code/Mediux-Posters/issues"
-Source = "https://github.com/Buried-In-Code/Mediux-Posters"
+Homepage = "https://pypi.org/project/lumora"
+Issues = "https://github.com/Buried-In-Code/lumora/issues"
+Source = "https://github.com/Buried-In-Code/lumora"
 
 [tool.coverage.report]
 show_missing = true

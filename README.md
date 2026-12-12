@@ -1,17 +1,17 @@
 # Lumora
 
-[![PyPI - Python](https://img.shields.io/pypi/pyversions/Mediux-Posters.svg?label=Python&style=flat-square&logo=PyPI&logoColor=white)](https://pypi.python.org/pypi/Mediux-Posters/)
-[![PyPI - Status](https://img.shields.io/pypi/status/Mediux-Posters.svg?label=Status&style=flat-square&logo=PyPI&logoColor=white)](https://pypi.python.org/pypi/Mediux-Posters/)
-[![PyPI - Version](https://img.shields.io/pypi/v/Mediux-Posters.svg?label=Version&style=flat-square&logo=PyPI&logoColor=white)](https://pypi.python.org/pypi/Mediux-Posters/)
-[![PyPI - License](https://img.shields.io/pypi/l/Mediux-Posters.svg?label=License&style=flat-square&logo=PyPI&logoColor=white)](https://opensource.org/licenses/MIT)
+[![PyPI - Python](https://img.shields.io/pypi/pyversions/lumora.svg?label=Python&style=flat-square&logo=PyPI&logoColor=white)](https://pypi.org/p/lumora)
+[![PyPI - Status](https://img.shields.io/pypi/status/lumora.svg?label=Status&style=flat-square&logo=PyPI&logoColor=white)](https://pypi.org/p/lumora)
+[![PyPI - Version](https://img.shields.io/pypi/v/lumora.svg?label=Version&style=flat-square&logo=PyPI&logoColor=white)](https://pypi.org/p/lumora)
+[![PyPI - License](https://img.shields.io/pypi/l/lumora.svg?label=License&style=flat-square&logo=PyPI&logoColor=white)](https://opensource.org/licenses/MIT)
 
 [![prek](https://img.shields.io/badge/prek-grey?style=flat-square&logo=prek&logoColor=white)](https://github.com/j178/prek)
-[![Ruff](https://img.shields.io/badge/Ruff-grey?style=flat-square&logo=ruff&logoColor=white)](https://github.com/astral-sh/ruff)
+[![ruff](https://img.shields.io/badge/ruff-grey?style=flat-square&logo=ruff&logoColor=white)](https://github.com/astral-sh/ruff)
 [![ty](https://img.shields.io/badge/ty-grey?style=flat-square&logo=ty&logoColor=white)](https://github.com/astral-sh/ty)
 
-[![Linting](https://github.com/Buried-In-Code/Mediux-Posters/actions/workflows/linting.yaml/badge.svg)](https://github.com/Buried-In-Code/Mediux-Posters/actions/workflows/linting.yaml)
-[![Testing](https://github.com/Buried-In-Code/Mediux-Posters/actions/workflows/testing.yaml/badge.svg)](https://github.com/Buried-In-Code/Mediux-Posters/actions/workflows/testing.yaml)
-[![Publishing](https://github.com/Buried-In-Code/Mediux-Posters/actions/workflows/publishing.yaml/badge.svg)](https://github.com/Buried-In-Code/Mediux-Posters/actions/workflows/publishing.yaml)
+[![Linting](https://github.com/Buried-In-Code/lumora/actions/workflows/linting.yaml/badge.svg)](https://github.com/Buried-In-Code/lumora/actions/workflows/linting.yaml)
+[![Testing](https://github.com/Buried-In-Code/lumora/actions/workflows/testing.yaml/badge.svg)](https://github.com/Buried-In-Code/lumora/actions/workflows/testing.yaml)
+[![Publishing](https://github.com/Buried-In-Code/lumora/actions/workflows/publishing.yaml/badge.svg)](https://github.com/Buried-In-Code/lumora/actions/workflows/publishing.yaml)
 
 Fetches Show, Movie, and Collection artwork from Mediux and updates Plex/Jellyfin using TMDB IDs.
 
@@ -22,7 +22,7 @@ _Jellyfin Collections are not yet supported._
 ### Pipx
 
 1. Ensure you have [Pipx](https://pipx.pypa.io/stable/) installed: `pipx --version`
-2. Install the project: `pipx install Mediux-Posters`
+2. Install the project: `pipx install lumora`
 
 ## Usage
 
@@ -67,7 +67,7 @@ _Jellyfin Collections are not yet supported._
 - A failed download or upload is logged and that media is skipped; the rest of the run continues.\
   The command exits with `1` if anything failed, otherwise `0`.
 - To enable support for Collections in Plex, each Collection needs to have a label with its tmdb-id, in the format of `tmdb-<number>`.\
-  If using Kometa, refer to [this comment](https://github.com/Buried-In-Code/Mediux-Posters/issues/12#issuecomment-2622002859) to have Kometa add these labels.
+  If using Kometa, refer to [this comment](https://github.com/Buried-In-Code/lumora/issues/12#issuecomment-2622002859) to have Kometa add these labels.
 
 ## Settings
 
